@@ -56,3 +56,12 @@ Editor document formatting and explicit user-file imports of supported VS Code s
 - [x] Expected-version guarded native saves and save-all; add native regression test.
 - [x] TypeScript, unit tests and mocked-native browser smoke.
 - [ ] Native Windows CI, actual external filesystem edits and installer verification. No atomic cross-process lock or automatic merge yet.
+
+## 0.6.0 (Proposed) — Simplified UX, Zero-CLI USB Setup & Wireless Lab
+Based on live Windows/WSL/iPhone QA (`docs/TEST.md`):
+- [ ] **Zero-CLI Swift & `swiftly` detection**: Probe `/opt/swiftly/toolchains/*/usr/bin` automatically in WSL when `wsl.exe --exec swift` is not in `/usr/local/bin`, eliminating manual symlink steps.
+- [ ] **Scratch-mode Swift formatting**: Allow `format_swift` to run in Scratch mode without requiring an opened project `launch_path`.
+- [ ] **One-click USB Connect, Revert & Drop-Watchdog**: Integrate `usbipd list`, click-to-attach (`usbipd attach --wsl --busid`), one-click **Revert** (`detach`), live `lsusb`/`usbmuxd` logs with **Copy**, and a drop-detection timer into `SetupWizard.tsx` Step 3 (`Connect`).
+- [ ] **Actionable USB/xtool recovery**: Detect `LockdownClient.Error.muxError` and `opTimeout` with a single-click **Refresh USB & Retry** action; filter `[Provisioning] ...%` progress lines out of `parseBuildDiagnostics` in `mcp/src/parsers.ts`.
+- [ ] **Simplified workspace & MCP polish**: Exclude `xtool/` build artifacts from `list_files`, clarify **Run Script** (terminal `print()`) vs **Run on iPhone** (SwiftUI app) in the toolbar, and warm up `sourcekit-lsp` for `xdev_lsp_hover` / `xdev_lsp_definition`.
+- [ ] **Experimental Wireless Lab (building on `V07` pass)**: Test `pymobiledevice3` wireless developer tunnel + `serve-web` (`V04`, `V05`, `V09`), wireless `xdev_screenshot` (`V02`, `V03`), and wireless deployment feasibility (`V08`), keeping USB as the reliable baseline.
