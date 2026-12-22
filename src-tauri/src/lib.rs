@@ -102,9 +102,12 @@ fn read_file(state: State<'_, SharedState>, path: String) -> Result<String, Stri
 }
 
 #[tauri::command]
-fn save_file(state: State<'_, SharedState>, path: String, content: String) -> Result<(), String> {
+fn save_file(state: State<'_, SharedState>, path: String, content: String, expected: String) -> Result<(), String> {
     let session = state.0.lock().map_err(lock_error)?;
-    workspace::save_text(session.root.as_deref().ok_or("Open a project folder first.")?, &path, &content)
+    let root = session.root.as_deref().ok_or("Open a project folder first.")?;
+    let launch = session.launch_path.as_deref().ok_or("Choose the project again.")?;
+    if workspace::canonical_root(launch)? != root { return Err("Project directory changed. Open it again before saving.".into()); }
+    workspace::save_text(root, &path, &content, &expected)
 }
 
 fn deployment_monitor(app: AppHandle, shared: SharedState) {

@@ -74,3 +74,7 @@ Original near-black interface, native project and file creation, temporary scrat
 
 ## 0.4.0 — Swift development engine
 Opt-in WSL SourceKit-LSP, completion, hover, semantic markers, project-local navigation, retained tabs, read-only reference split, bounded project search, and trusted local Swift scratch execution. [Engine guide](docs/SWIFT-ENGINE.md). Windows build status is separately tracked in Actions.
+
+## 0.5.0 — Agent-ready workspace synchronization (source preview)
+
+Author: ChatGPT · 22 December 2026. Active-file polling, focus/manual refresh, external change review with Monaco diff, and native expected-version save guards. 28 JavaScript tests and mocked native browser smoke passed. Rust/Windows build and installer availability pending; no public release published. [Technical notes](docs/WORKSPACE-SYNC.md).

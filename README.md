@@ -58,3 +58,6 @@ Create a SwiftUI starter or new source file, open an in-memory scratch workspace
 
 ### Swift intelligence (0.4.0 source)
 Connect SourceKit-LSP for a trusted SwiftPM project in WSL, with completion, hover, semantic diagnostics and local navigation. Multiple tabs, reference split, bounded project search, and explicit trusted scratch script execution. [Swift engine guide](docs/SWIFT-ENGINE.md). Real WSL/iOS compatibility and installer require native verification.
+
+### Agent-ready workspace synchronization (0.5.0 source)
+Review external file changes from MCP agents or other editors with a side-by-side diff. Exact-version guarded saves reject outdated file writes. See [workspace synchronization](docs/WORKSPACE-SYNC.md).

@@ -49,3 +49,10 @@ Editor document formatting and explicit user-file imports of supported VS Code s
 - [x] Multi-file in-memory tabs, read-only reference split, project search, trusted standalone Swift scratch execution.
 - [x] Protocol/unit and mocked-native renderer tests.
 - [ ] Native Windows compilation and WSL SourceKit/BSP and scratch execution validation; actual device tests, writable split, full terminal and crash recovery remain separate.
+
+## 0.5.0 — Agent-ready workspace synchronization
+- [x] Active-file external change checks; manual all-open-tab review and file tree refresh.
+- [x] Monaco disk/editor diff, preserve unsaved buffer, explicit version selection.
+- [x] Expected-version guarded native saves and save-all; add native regression test.
+- [x] TypeScript, unit tests and mocked-native browser smoke.
+- [ ] Native Windows CI, actual external filesystem edits and installer verification. No atomic cross-process lock or automatic merge yet.

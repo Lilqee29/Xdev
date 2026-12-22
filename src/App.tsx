@@ -25,6 +25,8 @@ import { useSwiftEngine } from './useSwiftEngine';
 import { type Location } from './swiftProtocol';
 import { searchBuffers, type Buffer, type SearchHit } from './workspaceTools';
 import { WorkspaceSearch } from './WorkspaceSearch';
+import { ExternalChanges } from './ExternalChanges';
+import { compareDisk, resolveDisk, type DiskChange } from './workspaceSync';
 import { loadImportState, saveImportState, type ImportState } from './editorImport';
 
 type Page = 'workspace' | 'setup' | 'releases' | 'progress' | 'extensions' | 'profile' | 'updates';
@@ -99,6 +101,10 @@ export default function App() {
   const [explorerOpen, setExplorerOpen] = useState(true);
   const [logOpen, setLogOpen] = useState(false);
   const [outputTab,setOutputTab]=useState<'logs'|'problems'|'references'|'scratch'>('problems');
+  const [diskChanges,setDiskChanges]=useState<Record<string,DiskChange>>({});
+  const [reviewPath,setReviewPath]=useState('');
+  const syncEpoch=useRef(0);
+  const pollBusy=useRef(false);
   const [tabs,setTabs]=useState<string[]>([]);const buffers=useRef(new Map<string,Buffer>());
   const [splitPath,setSplitPath]=useState('');const [searchOpen,setSearchOpen]=useState(false);const [jump,setJump]=useState<SearchHit|null>(null);
   const [references,setReferences]=useState<Location[]>([]);const [scratchResult,setScratchResult]=useState<{ok:boolean;output:string;message:string}|null>(null);const [scratchBusy,setScratchBusy]=useState(false);
@@ -122,7 +128,7 @@ export default function App() {
   const engine=useSwiftEngine({current,source,files:project?.files??[],virtual,editorRef,onProblems:setProblemItems});
   const hasDirtyTabs=dirty||tabs.some(p=>p!==current&&buffers.current.get(p)?.source!==buffers.current.get(p)?.saved);
   const remember=()=>{if(current)buffers.current.set(current,{source,saved});};
-  const clearTabs=()=>{engine.reset();buffers.current.clear();setTabs([]);setSplitPath('');setReferences([]);setScratchResult(null);};
+  const clearTabs=()=>{syncEpoch.current++;setDiskChanges({});setReviewPath('');engine.reset();buffers.current.clear();setTabs([]);setSplitPath('');setReferences([]);setScratchResult(null);};
   const setDocument=(path:string,b:Buffer)=>{checkSequence.current++;setChecked(false);setProblemItems([]);setCurrent(path);setSource(b.source);setSaved(b.saved);setLine({line:1,col:1});setTabs(prev=>prev.includes(path)?prev:[...prev,path]);const m=editorRef.current?.getModel();if(m){for(const owner of ['xdev-sourcekit','xdev-swift-parser','xdev-quick-check'])monaco.editor.setModelMarkers(m,owner,[]);}};
   const appendLog = useCallback((text:string) => setLogs(prev => [...prev.slice(-499), {time:new Date().toLocaleTimeString([], {hour12:false}), text}]), []);
 
@@ -160,7 +166,7 @@ export default function App() {
   };
   const closeTab=async(path:string)=>{if(fileBusy||formatLock.current)return;const b=path===current?{source,saved}:buffers.current.get(path);if(b&&b.source!==b.saved&&!window.confirm('Discard unsaved changes in this tab?'))return;
     if(path===current){const next=tabs.filter(p=>p!==path).at(-1);if(next&&!await openFile(next,false))return;if(!next){setCurrent('');setSource('');setSaved('');setProblemItems([]);}}
-    buffers.current.delete(path);setTabs(prev=>prev.filter(p=>p!==path));if(splitPath===path)setSplitPath('');engine.close(path);};
+    syncEpoch.current++;setDiskChanges(prev=>{const next={...prev};delete next[path];return next;});buffers.current.delete(path);setTabs(prev=>prev.filter(p=>p!==path));if(splitPath===path)setSplitPath('');engine.close(path);};
   const jumpTo=async(hit:SearchHit)=>{if(await openFile(hit.path)){setPage('workspace');setJump(hit);}};
   useEffect(()=>{if(!jump||jump.path!==current)return;const timer=setTimeout(()=>{const e=editorRef.current,pos=e?.getModel()?.validatePosition({lineNumber:jump.line,column:jump.column});if(e&&pos){e.setPosition(pos);e.revealPositionInCenter(pos);e.focus();setJump(null);}},100);return()=>clearTimeout(timer);},[jump,current,page]);
 
@@ -181,12 +187,48 @@ export default function App() {
     finally { setFileBusy(false); }
   };
 
+  const removeDiskChange=(path:string)=>setDiskChanges(prev=>{if(!Object.hasOwn(prev,path))return prev;const next={...prev};delete next[path];return next;});
+  const inspectDisk=async(path:string,baseline:string,epoch:number)=>{
+    let disk:string|null=null;
+    try{disk=await invoke<string>('read_file',{path});if(typeof disk!=='string')disk=null;}catch{/* Keep the editor version when disk is unavailable. */}
+    if(epoch!==syncEpoch.current||!buffers.current.has(path))return;
+    const change=compareDisk(path,{source:baseline,saved:baseline},disk);
+    if(change)setDiskChanges(prev=>{if(prev[path]?.disk===change.disk)return prev;return {...prev,[path]:change};});
+    else removeDiskChange(path);
+  };
+  // Poll the open document, and recheck when focus returns. Never reload text automatically.
+  useEffect(()=>{
+    if(virtual||!project||!current||fileBusy||formatting||running||reviewPath||page!=='workspace')return;
+    const epoch=++syncEpoch.current;
+    const scan=async()=>{if(pollBusy.current||document.hidden)return;pollBusy.current=true;try{await inspectDisk(current,saved,epoch);}finally{pollBusy.current=false;}};
+    const timer=window.setInterval(()=>void scan(),5000);
+    const focus=()=>{void scan();void invoke<string[]>('refresh_files').then(files=>{if(epoch===syncEpoch.current&&Array.isArray(files))setProject(prev=>prev?.root===project.root?{...prev,files}:prev);}).catch(()=>{});};window.addEventListener('focus',focus);
+    return()=>{syncEpoch.current++;window.clearInterval(timer);window.removeEventListener('focus',focus);};
+  },[project?.root,current,saved,virtual,fileBusy,formatting,running,reviewPath,page]);
+  const reviewChange=async(path:string)=>{
+    if(fileBusy||formatLock.current)return;
+    if(path!==current&&!await openFile(path))return;
+    setReviewPath(path);
+  };
+  const applyDiskChoice=(choice:'disk'|'editor')=>{
+    const change=diskChanges[reviewPath];if(!change||reviewPath!==current)return;
+    if(choice==='disk'&&dirty&&!window.confirm('Replace your unsaved editor changes with the reviewed disk version?'))return;
+    const result=resolveDisk({source,saved},change,choice);if(!result)return;
+    syncEpoch.current++;buffers.current.set(current,result);setSource(result.source);setSaved(result.saved);removeDiskChange(current);setReviewPath('');
+    if(choice==='disk'){engine.save(current,result.saved);setNotice('Loaded the reviewed disk version.');}
+    else setNotice('Editor version kept. Save to replace the reviewed disk version; newer changes will still be blocked.');
+  };
   const refreshFiles = async () => {
     if (!project || fileBusy) return;
     setFileBusy(true);
     try {
       const files = virtual ? Object.keys(memoryFiles.current) : await invoke<string[]>('refresh_files');
       setProject(prev=>prev ? {...prev, files} : prev);
+      if(!virtual){
+        // Sequential reads preserve the current project scope and bound each IPC payload.
+        const epoch=++syncEpoch.current;
+        for(const [path,b] of buffers.current){const baseline=path===current?saved:b.saved;await inspectDisk(path,baseline,epoch);}
+      }
       setNotice(current && !files.includes(current) ? 'The open file is no longer listed. Save may fail; copy any unsaved changes before switching files.' : 'Project files refreshed.');
     } catch (error) { setNotice('Could not refresh project: ' + String(error)); }
     finally { setFileBusy(false); }
@@ -216,10 +258,12 @@ export default function App() {
     if(editorImport.options.formatOnSave&&canFormat&&editorRef.current?.getModel()&&page==='workspace'){const formatted=await formatDocument();if(formatted===null)return false;content=formatted;}
     setFileBusy(true);
     try {
-      await invoke('save_file', {path,content});
+      syncEpoch.current++;
+      await invoke('save_file', {path,content,expected:saved});
+      removeDiskChange(path);
       setSaved(content);buffers.current.set(path,{source:content,saved:content});engine.save(path,content);appendLog('Saved ' + path); setNotice('');
       return true;
-    } catch(error) { setNotice('Could not save file: ' + String(error)); return false; }
+    } catch(error) { setNotice('Could not save file: ' + String(error)); if(String(error).includes('File changed on disk')){const epoch=++syncEpoch.current;await inspectDisk(path,saved,epoch);} return false; }
     finally { setFileBusy(false); }
   };
 
@@ -254,7 +298,7 @@ export default function App() {
   const navigateSwift=async(method:'definition'|'references')=>{try{const result=await engine.navigate(method);if(method==='definition'&&result.length===1){const r=result[0];await jumpTo({path:r.path,line:r.range.start.line+1,column:r.range.start.character+1});}else{setReferences(result);setOutputTab('references');setLogOpen(true);if(!result.length)setNotice('No matching location inside the open project.');}}catch{setNotice('Language server navigation unavailable.');}};
   const searchProject=async(query:string)=>{remember();const local=new Map(buffers.current);if(virtual){for(const [path,text] of Object.entries(memoryFiles.current))if(!local.has(path))local.set(path,{source:text,saved:text});const hits=searchBuffers(local,query);return {hits,limited:hits.length>=200};}const r=await invoke<{hits:SearchHit[];limited:boolean}>('search_project',{query});const unsaved=new Map([...local].filter(([,b])=>b.source!==b.saved));const hits=[...searchBuffers(unsaved,query),...r.hits.filter(h=>!unsaved.has(h.path))];return {hits:hits.slice(0,200),limited:r.limited||hits.length>=200};};
   const runScratch=async()=>{if(!scratch||demo||!current.endsWith('.swift')||scratchBusy)return;if(!window.confirm('Run this trusted Swift script in default WSL? It has your WSL user permissions and is not sandboxed. Output is temporary.'))return;const seq=fileSeq.current;setScratchBusy(true);setScratchResult(null);setOutputTab('scratch');setLogOpen(true);try{const r=await invoke<{ok:boolean;output:string;message:string}>('run_swift_scratch',{content:source});if(seq===fileSeq.current)setScratchResult(r);}catch{if(seq===fileSeq.current)setScratchResult({ok:false,output:'',message:'Scratch execution unavailable. Verify Swift and GNU timeout in WSL.'});}finally{setScratchBusy(false);}};
-  const saveAllForBuild=async()=>{remember();const others=[...buffers.current].filter(([p,b])=>p!==current&&b.source!==b.saved);if(others.length&&!window.confirm('Save all other modified tabs before building? Format-on-save applies only to the active editor.'))return false;try{if(dirty&&!await saveFile())return false;setFileBusy(true);for(const [path,b] of others){await invoke('save_file',{path,content:b.source});buffers.current.set(path,{source:b.source,saved:b.source});engine.save(path,b.source);}return true;}catch{setNotice('Could not save all tabs. Build cancelled.');return false;}finally{setFileBusy(false);}};
+  const saveAllForBuild=async()=>{remember();const others=[...buffers.current].filter(([p,b])=>p!==current&&b.source!==b.saved);if(others.length&&!window.confirm('Save all other modified tabs before building? Format-on-save applies only to the active editor.'))return false;try{if(dirty&&!await saveFile())return false;setFileBusy(true);for(const [path,b] of others){syncEpoch.current++;await invoke('save_file',{path,content:b.source,expected:b.saved});removeDiskChange(path);buffers.current.set(path,{source:b.source,saved:b.source});engine.save(path,b.source);}return true;}catch{setNotice('Could not save all tabs. Build cancelled.');return false;}finally{setFileBusy(false);}};
   const checkCode=async()=>{
     const model=editorRef.current?.getModel();if(!model||checkBusy||fileBusy)return;
     const seq=++checkSequence.current;const revision=model.getVersionId();const language=languageOf(current);
@@ -285,6 +329,7 @@ export default function App() {
   const selectProblem=(p:Problem)=>{const editor=editorRef.current;if(editor){editor.setPosition({lineNumber:p.line,column:p.column});editor.revealPositionInCenter({lineNumber:p.line,column:p.column});editor.focus();}};
   const runProject = async (buildOnly=false) => {
     if (virtual || !project || running || fileBusy || formatLock.current) return;
+    if(Object.keys(diskChanges).length){setNotice('Review external file changes before building or running.');return;}
     if (!window.confirm((buildOnly?'Build without deploying to an iPhone?':'Run xtool for this local project?')+' Swift package builds can execute code. Only run projects you trust.')) return;
     if (hasDirtyTabs && !await saveAllForBuild()) return;
     setPage('workspace'); setLogOpen(true);setOutputTab('logs'); setBusy(true); setNotice(''); setStatus('running');
@@ -320,7 +365,7 @@ export default function App() {
 
   useEffect(() => {
     const handler = (e:KeyboardEvent) => {
-      if(createKind||searchOpen)return;
+      if(createKind||searchOpen||reviewPath)return;
       if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();if(project)setSearchOpen(true);return;}
       if(e.key==='F12'&&engine.status==='ready'){e.preventDefault();void navigateSwift('definition');return;}
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='n'){e.preventDefault();if(!fileBusy&&!running){setCreateKind(e.shiftKey?'project':'scratch');}return;}
@@ -357,7 +402,7 @@ export default function App() {
       <div className="top-project"><Folder size={15}/><span>{project ? basename(project.root) : 'No project open'}</span></div>
       <div className="top-spacer"/>
       {demo && <span className="badge amber">Browser demo</span>}
-      <span className="version-badge">Preview 0.4.0</span>
+      <span className="version-badge">Preview 0.5.0</span>
       <button className="button ghost title-help" title="Profile and settings" aria-label="Profile and settings" onClick={()=>nav('profile')}><UserRound size={17}/>{preferences.nickname && <span className="profile-short">{preferences.nickname}</span>}</button>
       <button className="button ghost title-help" aria-label="Setup help" title="Setup help" onClick={()=>nav('setup')}><CircleHelp size={17}/></button>
     </header>
@@ -402,7 +447,8 @@ export default function App() {
         {page==='workspace'?<>
           <div className="workspace-body">
             <section className="editor-region" aria-label="Code editor">
-              {current?<><div className="editor-tabs"><div className="tab-scroll" role="tablist" aria-label="Open files">{tabs.map(path=><div key={path} className={'editor-file-tab '+(path===current?'active editor-tab':'')}><button role="tab" aria-selected={path===current} onClick={()=>void openFile(path)}><FileCode2 size={14} className={path.endsWith('.swift')?'swift':''}/><span>{basename(path)}</span>{(path===current?dirty:buffers.current.get(path)?.source!==buffers.current.get(path)?.saved)&&<i className="dirty-dot"/>}</button><button className="icon-btn tab-close" aria-label={'Close '+basename(path)} onClick={()=>void closeTab(path)}><X size={13}/></button></div>)}</div><button className="icon-btn" title="Split reference view" aria-label="Split reference view" disabled={tabs.length<2&&!splitPath} onClick={()=>setSplitPath(splitPath?'':tabs.find(p=>p!==current)??'')}><Columns2 size={16}/></button><span className="tab-lang">{languageOf(current)}</span></div>
+              {Object.keys(diskChanges).length>0&&<div className="external-strip"><CircleAlert size={16}/><span>{Object.keys(diskChanges).length} external file change{Object.keys(diskChanges).length===1?'':'s'} · editor content preserved</span><button className="button ghost" disabled={fileBusy} onClick={()=>void reviewChange(Object.hasOwn(diskChanges,current)?current:Object.keys(diskChanges)[0])}>Review changes</button></div>}
+              {current?<><div className="editor-tabs"><div className="tab-scroll" role="tablist" aria-label="Open files">{tabs.map(path=><div key={path} className={'editor-file-tab '+(path===current?'active editor-tab':'')}><button role="tab" aria-selected={path===current} onClick={()=>void openFile(path)}><FileCode2 size={14} className={path.endsWith('.swift')?'swift':''}/><span>{basename(path)}</span>{diskChanges[path]&&<span className="external-mark" title="Changed outside XDev">!</span>}{(path===current?dirty:buffers.current.get(path)?.source!==buffers.current.get(path)?.saved)&&<i className="dirty-dot"/>}</button><button className="icon-btn tab-close" aria-label={'Close '+basename(path)} onClick={()=>void closeTab(path)}><X size={13}/></button></div>)}</div><button className="icon-btn" title="Split reference view" aria-label="Split reference view" disabled={tabs.length<2&&!splitPath} onClick={()=>setSplitPath(splitPath?'':tabs.find(p=>p!==current)??'')}><Columns2 size={16}/></button><span className="tab-lang">{languageOf(current)}</span></div>
                 {virtual&&<div className="demo-strip">{scratch?'Scratch workspace · in-memory files only.':'Browser demo · file changes are temporary; native build actions are disabled.'}</div>}
                 <div className="editor-split-area"><div className="editor-wrap"><Editor language={languageOf(current)} value={source} onValidate={()=>{const m=editorRef.current?.getModel();if(m)setProblemItems(readProblems(m));}} onChange={value=>{setSource(value??'');setChecked(false);checkSequence.current++;const m=editorRef.current?.getModel();if(m){monaco.editor.setModelMarkers(m,'xdev-swift-parser',[]);monaco.editor.setModelMarkers(m,'xdev-quick-check',[]);monaco.editor.setModelMarkers(m,'xdev-sourcekit',[]);setProblemItems(readProblems(m));}}} beforeMount={editorTheme} onMount={mount} theme={preferences.theme} options={{automaticLayout:true, fontSize:preferences.fontSize, fontFamily:'Cascadia Code, Consolas, monospace', fontLigatures:true, minimap:{enabled:preferences.minimap}, scrollbar:{verticalScrollbarSize:9,horizontalScrollbarSize:9}, smoothScrolling:true, padding:{top:16,bottom:16}, scrollBeyondLastLine:false, renderLineHighlight:'gutter', readOnly:fileBusy, tabSize:editorImport.options.tabSize,insertSpaces:editorImport.options.insertSpaces,detectIndentation:false,lineNumbers:editorImport.options.lineNumbers,autoClosingBrackets:editorImport.options.autoClosingBrackets, wordWrap:preferences.wordWrap?'on':'off',...extensionEditorOptions(preferences.enabledExtensions)}} loading={<div className="editor-loading"><LoaderCircle className="spin"/>Loading editor…</div>}/></div>{splitPath&&<aside className="split-reference"><div className="split-head"><span>Reference · {basename(splitPath)}</span><button className="icon-btn" aria-label="Collapse split" onClick={()=>setSplitPath('')}><X size={15}/></button></div><div className="split-code"><Editor language={languageOf(splitPath)} value={splitPath===current?source:buffers.current.get(splitPath)?.source??''} theme={preferences.theme} options={{readOnly:true,domReadOnly:true,automaticLayout:true,minimap:{enabled:false},fontSize:preferences.fontSize,scrollBeyondLastLine:false,wordWrap:'on'}}/></div></aside>}</div>
               </>:<div className="empty-editor">
@@ -432,11 +478,12 @@ export default function App() {
           {page==='profile'&&<Profile preferences={preferences} onChange={updatePreferences} storageError={storageError}/>}
           {page==='updates'&&<ToolUpdates/>}
           {page==='setup'&&<SetupWizard checks={checks} checking={checking} demo={demo} onScan={()=>void scanSetup()} onFinish={finishSetup} onUpdates={()=>nav('updates')}/>}
-          {page==='releases'&&<><div className="page-kicker"><ArrowDownToLine size={16}/> RELEASES</div><h1>What's new</h1><p className="page-intro">Local build notes for the XDev development preview.</p><div className="info-card release-card"><div className="release-heading"><div><span className="badge green">Development preview</span><h2>v0.4.0</h2><p>Swift intelligence and workspace tools</p></div><div className="release-date">22 DEC 2026</div></div><h3>Included in this build</h3><ul><li>Opt-in SourceKit-LSP, tabs, reference split, project search and trusted Swift scratch execution.</li><li>Original near-black editor, new project/file creation, scratch workspace, Problems panel, code checking and build-only action.</li><li>Document formatting, VS Code settings and static VSIX snippet import.</li><li>First-run setup, prerequisite detection and verified xtool download staging.</li><li>Redesigned deep navy workspace with light-blue accents.</li><li>xtool GitHub release checks with manual and optional automatic refresh.</li><li>Local profile, editor preferences, and extension enables.</li><li>Quick file search and refresh.</li><li>Native desktop shell and local Monaco editor.</li><li>Project picker, file explorer and file editing.</li><li>Run and stop command controls with status output.</li><li>Setup, release notes and progress views.</li></ul><h3>Not yet validated</h3><ul><li>End-to-end desktop app deployment to a real iPhone.</li><li>Live screen preview, screenshots and touch control.</li><li>Wireless deployment and device discovery.</li></ul><p className="page-note">These notes describe the local source build, not a published release or a guarantee of installer availability.</p></div></>}
+          {page==='releases'&&<><div className="page-kicker"><ArrowDownToLine size={16}/> RELEASES</div><h1>What's new</h1><p className="page-intro">Local build notes for the XDev development preview.</p><div className="info-card release-card"><div className="release-heading"><div><span className="badge green">Development preview</span><h2>v0.5.0</h2><p>Agent-ready workspace synchronization</p></div><div className="release-date">22 DEC 2026</div></div><h3>Included in this build</h3><ul><li>External file change detection, side-by-side Monaco diff review, and guarded saves.</li><li>Opt-in SourceKit-LSP, tabs, reference split, project search and trusted Swift scratch execution.</li><li>Original near-black editor, new project/file creation, scratch workspace, Problems panel, code checking and build-only action.</li><li>Document formatting, VS Code settings and static VSIX snippet import.</li><li>First-run setup, prerequisite detection and verified xtool download staging.</li><li>Redesigned deep navy workspace with light-blue accents.</li><li>xtool GitHub release checks with manual and optional automatic refresh.</li><li>Local profile, editor preferences, and extension enables.</li><li>Quick file search and refresh.</li><li>Native desktop shell and local Monaco editor.</li><li>Project picker, file explorer and file editing.</li><li>Run and stop command controls with status output.</li><li>Setup, release notes and progress views.</li></ul><h3>Not yet validated</h3><ul><li>End-to-end desktop app deployment to a real iPhone.</li><li>Live screen preview, screenshots and touch control.</li><li>Wireless deployment and device discovery.</li></ul><p className="page-note">These notes describe the local source build, not a published release or a guarantee of installer availability.</p></div></>}
           {page==='progress'&&<><div className="page-kicker"><History size={16}/> DEVELOPMENT</div><h1>Build journal</h1><p className="page-intro">What is known, what has been built and what still needs the actual device.</p><div className="timeline"><div className="timeline-entry"><div className="timeline-dot verified"><Check size={14}/></div><div><span className="badge green">Owner-reported</span><h2>Phase 0 · Hello World</h2><p>The owner's Windows/WSL setup built, installed and launched a native Hello World app on the connected iPhone. The physical-device mirroring check is still open.</p></div></div><div className="timeline-entry"><div className="timeline-dot active"><Code2 size={15}/></div><div><span className="badge grey">Prototype</span><h2>Desktop workspace</h2><p>Open and edit a local xtool project, run a native command, view status and inspect setup. The owner still needs to test the installed desktop build.</p></div></div><div className="timeline-entry"><div className="timeline-dot"><Smartphone size={15}/></div><div><span className="badge amber">Pending hardware</span><h2>Live device preview</h2><p>Validate screen streaming and touch capability before adding a genuine interactive iPhone surface.</p></div></div><div className="timeline-entry"><div className="timeline-dot"><Wifi size={15}/></div><div><span className="badge amber">Research</span><h2>Wireless transport</h2><p>Establish a trusted network connection and verify installation independently of mirroring.</p></div></div></div><button className="button ghost" onClick={()=>nav('setup')}>View setup and manual checks<ArrowRight size={16}/></button></>}
         </article></div>}
       </main>
     </div>
+    {reviewPath&&diskChanges[reviewPath]&&<ExternalChanges change={diskChanges[reviewPath]} source={source} theme={preferences.theme} onClose={()=>setReviewPath('')} onResolve={applyDiskChoice}/>}
     {searchOpen&&<WorkspaceSearch onClose={()=>setSearchOpen(false)} onSearch={searchProject} onSelect={hit=>{setSearchOpen(false);void jumpTo(hit);}}/>}
     {createKind&&<CreateDialog kind={createKind} initialName={createKind==='project'?'MyApp':createKind==='scratch'?'Scratch.swift':current.includes('/')?current.slice(0,current.lastIndexOf('/')+1)+'NewFile.swift':'NewFile.swift'} busy={fileBusy} onClose={()=>setCreateKind(null)} onCreate={name=>void createWorkspace(name)}/>}
     {quickOpen&&project&&<QuickOpen files={project.files} onClose={()=>setQuickOpen(false)} onSelect={path=>void openFile(path)}/>}

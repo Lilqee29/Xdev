@@ -1,4 +1,4 @@
-use std::{fs, io::{Read, Write}, path::{Path, PathBuf}};
+use std::{fs, io::{Read, Seek, SeekFrom, Write}, path::{Path, PathBuf}};
 
 const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_ENTRIES: usize = 10_000;
@@ -93,10 +93,10 @@ pub fn read_text(root: &Path, relative: &str) -> Result<String, String> {
     String::from_utf8(bytes).map_err(|_| "File is not UTF-8 text.".into())
 }
 
-pub fn save_text(root: &Path, relative: &str, content: &str) -> Result<(), String> {
-    if content.len() as u64 > MAX_FILE_BYTES { return Err("File exceeds 2 MiB.".into()); }
+pub fn save_text(root: &Path, relative: &str, content: &str, expected: &str) -> Result<(), String> {
+    if content.len() as u64 > MAX_FILE_BYTES || expected.len() as u64 > MAX_FILE_BYTES { return Err("File exceeds 2 MiB.".into()); }
     let path = confined_file(root, relative)?;
-    let mut file = fs::OpenOptions::new().write(true).open(&path).map_err(|_| "Cannot open project file for writing.")?;
+    let mut file = fs::OpenOptions::new().read(true).write(true).open(&path).map_err(|_| "Cannot open project file for writing.")?;
     // Existing files only; check again after opening and before changing content.
     if confined_file(root, relative)? != path { return Err("Project file changed while opening it.".into()); }
     #[cfg(unix)]
@@ -108,6 +108,12 @@ pub fn save_text(root: &Path, relative: &str, content: &str) -> Result<(), Strin
             return Err("Linked or moved project files cannot be saved.".into());
         }
     }
+    // Compare the exact bytes from the same open handle before writing.
+    // This detects external edits since the renderer's last known disk version.
+    let mut previous = Vec::new();
+    (&mut file).take(MAX_FILE_BYTES + 1).read_to_end(&mut previous).map_err(|_| "Cannot read current file version.")?;
+    if previous.as_slice() != expected.as_bytes() { return Err("File changed on disk. Review external changes before saving.".into()); }
+    file.seek(SeekFrom::Start(0)).map_err(|_| "Cannot seek project file.")?;
     file.write_all(content.as_bytes()).map_err(|_| "Cannot write project file.")?;
     file.set_len(content.len() as u64).map_err(|_| "Cannot update project file size.")?;
     file.sync_all().map_err(|_| "Cannot flush project file.".to_owned())
@@ -141,11 +147,22 @@ mod tests {
         fs::write(root.join(".env"), "secret").unwrap();
         assert_eq!(list_files(&root), ["Sources/App.swift"]);
         assert_eq!(read_text(&root, "Sources/App.swift").unwrap(), "Hello world!");
-        save_text(&root, "Sources/App.swift", "Hi").unwrap();
+        save_text(&root, "Sources/App.swift", "Hi", "Hello world!").unwrap();
         assert_eq!(read_text(&root, "Sources/App.swift").unwrap(), "Hi");
         for path in ["../escape.swift", "/etc/passwd", "Sources\\App.swift", "Sources/App.swift:alt", ".env"] {
             assert!(confined_file(&root, path).is_err());
         }
+    }
+    #[test]
+    fn guarded_save_preserves_external_edits() {
+        let t = tempfile::tempdir().unwrap();
+        let root = canonical_root(t.path()).unwrap();
+        fs::write(root.join("App.swift"), "original").unwrap();
+        fs::write(root.join("App.swift"), "agent edit").unwrap();
+        assert!(save_text(&root, "App.swift", "local edit", "original").is_err());
+        assert_eq!(read_text(&root, "App.swift").unwrap(), "agent edit");
+        save_text(&root, "App.swift", "local edit", "agent edit").unwrap();
+        assert_eq!(read_text(&root, "App.swift").unwrap(), "local edit");
     }
     #[test]
     fn new_file_confined_and_no_overwrite(){
@@ -170,7 +187,7 @@ mod tests {
         symlink(&outer, root.join("Link.swift")).unwrap();
         assert!(read_text(&root, "Link.swift").is_err());
         fs::hard_link(&outer, root.join("Hard.swift")).unwrap();
-        assert!(save_text(&root, "Hard.swift", "Inside").is_err());
+        assert!(save_text(&root, "Hard.swift", "Inside", "Outside").is_err());
         assert_eq!(fs::read_to_string(&outer).unwrap(), "Outside");
     }
 }
