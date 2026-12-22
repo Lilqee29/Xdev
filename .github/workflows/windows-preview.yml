@@ -1,5 +1,5 @@
 name: Windows preview
-# Revision 4: retry XDev 0.1.1 after Windows module resolution fix.
+# Revision 5: build 0.1.2 Midnight workspace and xtool release monitor.
 on:
   push:
     branches: [main]
