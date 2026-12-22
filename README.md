@@ -10,9 +10,33 @@ Native iOS development on Windows, powered by your existing Swift + xtool enviro
 - [Verified resources](resources/README.md)
 - [Manual hardware tests](docs/TEST.md)
 
-The original goal is to create an editor that can build and install iOS apps on real devices without a Mac. The repo starts with a VS Code extension and an original standalone desktop prototype. The owner has reported that their USB-connected Hello World already builds and launches using xtool. Wireless deployment, touch control, and the standalone build itself must be validated separately.
+The original goal is to create an editor that can build and install iOS apps on real devices without a Mac. XDev starts with an original Tauri + Rust desktop shell and a separate VS Code extension scaffold. The owner has reported that their USB-connected Hello World already builds and launches using xtool. Wireless deployment, touch control, and the standalone build itself must be validated separately.
 
-## Development preview
-Install Node.js 24 and open a terminal in the repository. `npm ci` installs development dependencies, `npm run compile` compiles the desktop main process, `npm test` runs desktop tests, and `npm start` starts the desktop application on an appropriate GUI host. On Windows, `npm run dist:win` creates an unsigned x64 NSIS installer in `release/`. An existing Ubuntu WSL environment with xtool and Swift is required for hardware Run; no credentials should ever be entered into XDev.
+## Run the desktop preview
+Requirements: Windows 10/11, WebView2, Node.js 24, Rust stable and Visual Studio C++ Build Tools (for compiling from source). Follow the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). An existing WSL environment with xtool and Swift is required for hardware Run. In a terminal at the repo root:
+
+```powershell
+npm ci
+npm run compile
+npm test
+npm run start
+```
+
+Open your existing xtool project directory, select a Swift file, edit/save, then Run. Only run code you trust. Setup checks do not install dependencies or read credentials. Cancel stops the local build operation; it does not guarantee stopping the app on the phone.
+
+To package a Windows NSIS installer:
+
+```powershell
+npm run dist:win
+```
+
+The target is `src-tauri/target/release/bundle/nsis/`. GitHub Actions also builds the Windows installer and publishes a prerelease if successful. Artifacts are unsigned; check [Releases](https://github.com/Lilqee29/Xdev/releases) and [Actions](https://github.com/Lilqee29/Xdev/actions) for verified availability.
+
+## Structure
+- `src/`: React, TypeScript, Monaco Editor (no CDN).
+- `src-tauri/`: Rust commands, process management, Tauri security and bundling.
+- `extension/`: separate VS Code integration.
+- `resources/`: upstream project references and research; no bundled GPL tools.
+- `docs/`: requirements, logs and manual testing.
 
 Built by Qoyum and ChatGPT collaborators. No Apple, VS Code or other product branding is used in the desktop UI.

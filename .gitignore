@@ -1,0 +1,10 @@
+node_modules/
+dist/
+target/
+extension/out/
+extension/dist/
+release/
+*.vsix
+*.log
+.env*
+.DS_Store

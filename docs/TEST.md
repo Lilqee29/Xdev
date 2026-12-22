@@ -1,0 +1,58 @@
+# Manual verification: physical iPhone and Windows
+**Author: ChatGPT (Research agent) — 2026-12-22**
+
+A Linux development container cannot reproduce a paired Windows/iPhone environment. All unchecked items below are pending owner testing; automated unit/build status is recorded separately. Do not share device name, serial number, UDID, LAN address, pairing records, Apple ID, account tokens, screenshots with notifications or signing secrets in public logs.
+
+## Baseline (owner's report)
+
+- [x] A native Swift Hello World built and opened on the physical phone using USB in the existing xtool environment (owner-reported, not independently rerun).
+- [x] Owner reports iOS 27.2.1 and Xcode archive 27.1 (recorded, not independently inspected).
+
+## Windows app and USB
+
+- [ ] Obtain the actual built Windows installer from the release/artifact location reported by the project.
+- [ ] Confirm installer is the expected XDev build; install and open it. Record version and whether installation succeeds. If signing or reputation prompts appear, investigate them; do not bypass by default.
+- [ ] Verify first-run checks match existing WSL distro, Swift SDK, xtool and optional tools.
+- [ ] With existing Hello project opened, attach/unlock the iPhone using the previously working USB configuration. Verify device availability, without retaining its identifiers in shared logs.
+- [ ] Edit the sample's visible text and save. Run via XDev and verify that the changed native app launches on the real device.
+- [ ] Introduce a harmless Swift syntax error and confirm failed build state and actionable error; restore correct source.
+- [ ] Try canceling a running build and verify it is not shown as success; restart if needed.
+- [ ] Unplug device, retry Run and verify the UI explains USB/trust recovery.
+- [ ] Confirm changing local project folder or closing the app does not expose credentials or spawn stranded child jobs.
+- [ ] Uninstall XDev on a test environment without losing the source project or existing WSL toolchain.
+
+## USB mirror and input (independent proof)
+
+- [ ] Install the external viewer CLI from its [official installation guide](https://doronz88.github.io/pymobiledevice3/latest/installation/) on the host that owns the USB connection.
+- [ ] Confirm the phone is unlocked, in Developer Mode and no foreground camera/microphone app is active (per [mirroring requirements](https://doronz88.github.io/pymobiledevice3/latest/guides/screen-mirroring/)).
+- [ ] Run `pymobiledevice3 mounter auto-mount` and then `pymobiledevice3 developer core-device display serve-web`.
+- [ ] Open `http://127.0.0.1:8080/` in a browser on the same PC. Confirm live motion, orientation and visible app text.
+- [ ] Tap a button and swipe in the preview; observe real device interaction.
+- [ ] Take a local screenshot of a non-private test app, and verify that the frame captures the changed Hello text.
+- [ ] Verify the integrated preview or provided external viewer action if available in this release; distinguish external viewer from embedded preview.
+- [ ] Disconnect and reconnect; verify error/recovery. Stop the viewer; confirm phone control is no longer available.
+
+## Optional Wi-Fi acceptance
+
+This is not yet a substitute for USB. Test only after the wired baseline is healthy and Wi-Fi enabling is accepted by the phone owner.
+
+- [ ] Follow [device transports](../resources/device-transports.md) to enable Wi-Fi lockdown during a trusted USB connection.
+- [ ] Place both PC and phone on the same trusted private network; unplug the cable, then confirm Bonjour discovery.
+- [ ] Validate a trusted read-only network device query; annotate connection only as "discovery/read proven."
+- [ ] Test standalone signed Hello deployment without USB; annotate "wireless deploy proven" only if the changed build launches on the physical phone.
+- [ ] Test wireless screen streaming and touch in a separately proven tunnel or mux path; do not append unsupported CLI flags.
+- [ ] Confirm stable operation after one minute and recovery after Wi-Fi loss, paying attention to iOS 27.2 heartbeat limitations.
+- [ ] Return to USB mode successfully; disable the experimental Wi-Fi setting if no longer desired using the upstream guide.
+
+## Result template (safe for repository)
+
+| Item | Result (pass/fail/blocked) | Observed behavior (redacted) | Next step |
+| --- | --- | --- | --- |
+| Installer / app launch | Pending | — | Owner |
+| USB deployment through XDev | Pending | — | Owner |
+| USB viewer/input | Pending | — | Owner |
+| Wireless discovery / trusted read | Pending | — | Owner |
+| Wireless deploy | Pending | — | Owner |
+| Wireless viewer/input | Pending | — | Owner |
+
+Stop after three attempts at the same failure and add the redacted problem to `docs/BLOCKED.md` before proceeding. No authentication prompts or high-risk device/system changes should be automated.

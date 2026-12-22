@@ -1,0 +1,37 @@
+{
+  "name": "xdev-runner",
+  "displayName": "XDev Runner",
+  "description": "Build and deploy an xtool project from the WSL workspace.",
+  "version": "0.1.0-alpha.1",
+  "publisher": "xdev-project",
+  "private": true,
+  "engines": { "vscode": "^1.96.0" },
+  "main": "./dist/src/extension.js",
+  "categories": ["Other"],
+  "extensionKind": ["workspace"],
+  "activationEvents": ["workspaceContains:xtool.yml"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Running xtool builds and executes code from your workspace."
+    },
+    "virtualWorkspaces": { "supported": false }
+  },
+  "contributes": {
+    "commands": [
+      { "command": "xdev.run", "category": "XDev", "title": "Run on iPhone", "icon": "$(play)" },
+      { "command": "xdev.stop", "category": "XDev", "title": "Cancel Local Run", "icon": "$(debug-stop)" },
+      { "command": "xdev.showLogs", "category": "XDev", "title": "Show Build Activity" }
+    ]
+  },
+  "scripts": {
+    "compile": "tsc -p tsconfig.json",
+    "test": "node --test dist/test/*.test.js",
+    "watch": "tsc -p tsconfig.json --watch"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "1.96.0",
+    "typescript": "^5.9.3"
+  }
+}
