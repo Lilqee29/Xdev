@@ -18,3 +18,14 @@ The build-only workflow uploads an installer artifact on success. A public GitHu
 - [Attempt 2: Windows installer pipeline](https://github.com/Lilqee29/Xdev/actions/runs/50937743740) — check the live result and download its `xdev-windows-x64-installer` artifact if successful.
 
 Update: corrected Windows Rust compilation and unit tests passed. NSIS packaging is in progress on attempt 2. This does not yet verify installer creation or physical iPhone operation.
+
+## Installer available — verified CI success
+
+**[Download the Windows x64 installer ZIP](https://github.com/Lilqee29/Xdev/actions/runs/50937743740/artifacts/17496761804)** (4.51 MiB setup EXE; 4,714,351-byte ZIP).
+
+1. Sign in to GitHub if required and download the Actions artifact.
+2. Extract the ZIP to obtain `XDev_0.1.0_x64-setup.exe`.
+3. Verify its origin; this is an unsigned development preview and has not been installed on the owner's PC.
+4. Open XDev and run the setup check, choose the known Hello project, attach the trusted iPhone and test a change using the checklist.
+
+CI: success, 3 Rust tests, 5 JavaScript tests, browser demo smoke-tested separately. The artifact expires 2027-03-22. SHA-256 for the ZIP: `b3d8cd70c84e36efa0bbe39567611aeda1c0de5ed510245b2ef91b4b144ccfe8`.

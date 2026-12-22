@@ -14,7 +14,9 @@ The owner has explicitly requested simultaneous standalone prototype and extensi
 - [x] Implement native Tauri commands and documented xtool Run, local cancel, setup probes, safe file access.
 - [x] Scaffold VS Code extension for WSL with Run, cancel, logs.
 - [x] Compile TypeScript, build Vite frontend, and run JavaScript tests.
-- [ ] Compile/test Rust on Windows, package NSIS and confirm an actual installer artifact; publish a release only after approval.
+- [x] Compile/test Rust on Windows, package NSIS and confirm an actual installer artifact.
+- [ ] Publish a public GitHub Release only after approval.
+- [ ] Install the unsigned preview on the owner’s PC and test native IPC and physical iPhone deployment.
 
 ## Future scope — NOT delivered by this preview
 Full Swift LSP, diagnostics and navigation, app process termination on iPhone, network deployment transport, in-editor live preview, guided dependency installation, automated AI repair; Code-OSS fork and Expo support remain later decisions.

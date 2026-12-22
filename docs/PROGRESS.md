@@ -38,3 +38,10 @@ Run 50936947356 passed the Windows frontend compile/build and all five JavaScrip
 Retry run: https://github.com/Lilqee29/Xdev/actions/runs/50937743740 (commit a083c4d). The second build has passed the frontend and extension checks and is testing the corrected Rust source. The Actions artifact is the installer delivery path if the job succeeds. No automatic release publishing permission was granted.
 
 Native milestone: the corrected Windows runner completed `cargo test --manifest-path src-tauri/Cargo.toml` successfully. Windows NSIS packaging then began. At this log entry no setup artifact has been confirmed yet. The CI job can complete independently; use the retry run link to check its outcome.
+
+## Final milestone — Windows installer produced
+**SUCCESS** — Windows run 50937743740 completed with all 17 steps successful, including three Rust unit tests, five JavaScript tests, and optimized NSIS packaging. Logs confirm `XDev_0.1.0_x64-setup.exe` (4.51 MiB). GitHub artifact metadata independently confirms `xdev-windows-x64-installer`, ID 17496761804, 4,714,351 bytes, not expired (expires 2027-03-22). Artifact archive SHA-256: `b3d8cd70c84e36efa0bbe39567611aeda1c0de5ed510245b2ef91b4b144ccfe8`.
+
+Download: https://github.com/Lilqee29/Xdev/actions/runs/50937743740/artifacts/17496761804
+
+The artifact corresponds to source commit `a083c4dd888fa4b24ee60a75f84d7039c075a0fc` and is a ZIP containing the Windows x64 setup executable. This does not constitute a native GUI smoke test or an iPhone deployment test. Unsigned developer preview only. No publish-to-release write permissions have been granted. Automatic tasks finished here; see `TEST.md` for owner checks.
