@@ -1,9 +1,9 @@
 {
   "name": "xdev-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Standalone MCP server giving AI agents controlled access to XDev project, Swift, and xtool workflows",
+  "description": "Standalone MCP server giving AI agents controlled access to XDev project, Swift, SourceKit-LSP, and xtool workflows",
   "main": "dist/index.js",
   "bin": {
     "xdev-mcp": "dist/index.js"
@@ -12,6 +12,7 @@
     "compile": "tsc --noEmit",
     "build": "tsc",
     "test": "npm run build && node --test tests/*.test.mjs",
+    "configure": "node scripts/configure-client.mjs",
     "start": "node dist/index.js"
   },
   "dependencies": {

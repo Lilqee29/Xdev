@@ -3,9 +3,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
   containsDarwinSdk,
+  parseBuildDiagnostics,
+  parseConnectedDevices,
   parseSwiftDiagnostics,
   parseWslTarget,
   sanitizeLogLine,
+  type BuildDiagnostic,
+  type ConnectedDeviceSummary,
   type SwiftDiagnostic,
 } from './parsers.js';
 import { MAX_FILE_BYTES } from './workspace.js';
@@ -26,7 +30,9 @@ export interface JobSnapshot {
   projectRoot: string | null;
   startedAt: string | null;
   endedAt: string | null;
+  timedOut: boolean;
   logs: string[];
+  diagnostics: BuildDiagnostic[];
 }
 
 export interface CommandSpec {
@@ -34,6 +40,19 @@ export interface CommandSpec {
   args: string[];
   cwd?: string;
 }
+
+export interface DeviceStatusResult {
+  available: boolean;
+  host: 'host' | 'wsl' | 'none';
+  connectedCount: number;
+  devices: ConnectedDeviceSummary[];
+  detail: string;
+}
+
+const MAX_LOG_LINES = 500;
+const MAX_LOG_BYTES = 256 * 1024;
+const DEFAULT_JOB_TIMEOUT_MS = 10 * 60 * 1000;
+const MAX_SCREENSHOT_BYTES = 10 * 1024 * 1024;
 
 /**
  * Build a safe argument array for invoking a tool inside WSL on Windows or directly on Linux.
@@ -69,7 +88,11 @@ export function buildWslCommand(
   throw new Error('XDev supports Windows with WSL and Linux.');
 }
 
-export function buildXtoolCommand(mode: JobMode, projectPath: string, platform: NodeJS.Platform = process.platform): CommandSpec {
+export function buildXtoolCommand(
+  mode: JobMode,
+  projectPath: string,
+  platform: NodeJS.Platform = process.platform,
+): CommandSpec {
   const subArgs = mode === 'build' ? ['dev', 'build'] : ['dev'];
   return buildWslCommand('xtool', subArgs, projectPath, true, platform);
 }
@@ -82,7 +105,7 @@ interface ExecResult {
   timedOut: boolean;
 }
 
-function runProcess(
+export function runProcess(
   spec: CommandSpec,
   options: { stdinText?: string; timeoutMs?: number; maxOutputBytes?: number } = {},
 ): Promise<ExecResult> {
@@ -251,38 +274,59 @@ export async function formatSwiftSource(content: string, projectRoot?: string): 
 }
 
 /**
- * Check if external `pymobiledevice3` is installed (never bundled).
+ * Check if external `pymobiledevice3` is installed and list connected iOS devices (redacted).
  */
-export async function checkDeviceTool(): Promise<{ available: boolean; detail: string }> {
+export async function checkDeviceTool(): Promise<DeviceStatusResult> {
+  let hostMode: 'host' | 'wsl' | 'none' = 'none';
   const direct = await runProcess({ command: 'pymobiledevice3', args: ['--version'] }, { timeoutMs: 5000 });
   if (direct.ok) {
-    return { available: true, detail: 'pymobiledevice3 is available on host PATH.' };
-  }
-  if (process.platform === 'win32') {
-    const wsl = await runProcess(
-      buildWslCommand('pymobiledevice3', ['--version']),
-      { timeoutMs: 5000 },
-    );
+    hostMode = 'host';
+  } else if (process.platform === 'win32') {
+    const wsl = await runProcess(buildWslCommand('pymobiledevice3', ['--version']), { timeoutMs: 5000 });
     if (wsl.ok) {
-      return { available: true, detail: 'pymobiledevice3 is available inside WSL.' };
+      hostMode = 'wsl';
     }
   }
+
+  if (hostMode === 'none') {
+    return {
+      available: false,
+      host: 'none',
+      connectedCount: 0,
+      devices: [],
+      detail:
+        'pymobiledevice3 is not installed. Install it separately on the USB host to detect devices and capture screenshots.',
+    };
+  }
+
+  const listSpec: CommandSpec =
+    hostMode === 'wsl'
+      ? buildWslCommand('pymobiledevice3', ['usbmux', 'list', '--no-color'])
+      : { command: 'pymobiledevice3', args: ['usbmux', 'list', '--no-color'] };
+
+  const listRes = await runProcess(listSpec, { timeoutMs: 8000, maxOutputBytes: 131_072 });
+  const devices = listRes.ok ? parseConnectedDevices(listRes.stdout) : [];
+
   return {
-    available: false,
-    detail: 'pymobiledevice3 is not installed. Install it separately on the USB host to capture device screenshots.',
+    available: true,
+    host: hostMode,
+    connectedCount: devices.length,
+    devices,
+    detail:
+      devices.length > 0
+        ? `Detected ${devices.length} connected iOS device(s) via pymobiledevice3 (${hostMode}).`
+        : `pymobiledevice3 is installed (${hostMode}), but no iOS device was detected. Connect via USB, unlock, and tap Trust.`,
   };
 }
 
 /**
- * Capture a device screenshot using an existing `pymobiledevice3` installation.
+ * Capture a device screenshot using an existing `pymobiledevice3` installation and return base64 PNG.
  */
 export async function captureDeviceScreenshot(
-  outputPath: string,
-): Promise<{ ok: boolean; path?: string; message: string }> {
-  const resolved = path.resolve(outputPath);
-  await fs.mkdir(path.dirname(resolved), { recursive: true });
+  confinedPngPath: string,
+): Promise<{ ok: boolean; path?: string; base64Png?: string; message: string }> {
   const res = await runProcess(
-    { command: 'pymobiledevice3', args: ['developer', 'dvt', 'screenshot', resolved] },
+    { command: 'pymobiledevice3', args: ['developer', 'dvt', 'screenshot', confinedPngPath] },
     { timeoutMs: 15_000 },
   );
   if (!res.ok) {
@@ -292,15 +336,33 @@ export async function captureDeviceScreenshot(
         'Could not capture screenshot via pymobiledevice3. Ensure the iPhone is unlocked, in Developer Mode, connected via USB, and pymobiledevice3 is installed on the host.',
     };
   }
-  return { ok: true, path: resolved, message: 'Screenshot captured.' };
+  const stat = await fs.stat(confinedPngPath).catch(() => null);
+  if (!stat || !stat.isFile() || stat.size === 0 || stat.size > MAX_SCREENSHOT_BYTES) {
+    return {
+      ok: false,
+      message: 'Screenshot file was missing, empty, or exceeded 10 MiB.',
+    };
+  }
+  const buf = await fs.readFile(confinedPngPath);
+  return {
+    ok: true,
+    path: confinedPngPath,
+    base64Png: buf.toString('base64'),
+    message: 'Screenshot captured.',
+  };
 }
 
 /**
- * Manages a single active `xtool dev build` or `xtool dev` background job.
+ * Manages a single active `xtool dev build` or `xtool dev` background job with process-tree cleanup,
+ * bounded log memory, and timeout enforcement.
  */
 export class XtoolJobManager {
   private child: ChildProcess | null = null;
   private cancelled = false;
+  private timedOut = false;
+  private jobTimer: NodeJS.Timeout | null = null;
+  private logBytes = 0;
+  private activeDistro: string | null = null;
   private snapshot: JobSnapshot = {
     mode: null,
     state: 'idle',
@@ -308,7 +370,9 @@ export class XtoolJobManager {
     projectRoot: null,
     startedAt: null,
     endedAt: null,
+    timedOut: false,
     logs: [],
+    diagnostics: [],
   };
   private waiters: Array<() => void> = [];
 
@@ -316,10 +380,27 @@ export class XtoolJobManager {
     for (const rawLine of chunk.split(/\r?\n/)) {
       const trimmed = rawLine.trim();
       if (!trimmed) continue;
-      this.snapshot.logs.push(sanitizeLogLine(trimmed));
-      if (this.snapshot.logs.length > 500) {
-        this.snapshot.logs.shift();
+      const sanitized = sanitizeLogLine(trimmed);
+      const lineSize = Buffer.byteLength(sanitized, 'utf8');
+      this.snapshot.logs.push(sanitized);
+      this.logBytes += lineSize;
+
+      while (
+        this.snapshot.logs.length > MAX_LOG_LINES ||
+        (this.logBytes > MAX_LOG_BYTES && this.snapshot.logs.length > 1)
+      ) {
+        const removed = this.snapshot.logs.shift();
+        if (removed) {
+          this.logBytes -= Buffer.byteLength(removed, 'utf8');
+        }
       }
+    }
+  }
+
+  private clearTimer(): void {
+    if (this.jobTimer) {
+      clearTimeout(this.jobTimer);
+      this.jobTimer = null;
     }
   }
 
@@ -330,18 +411,28 @@ export class XtoolJobManager {
   }
 
   getStatus(): JobSnapshot {
+    const logs = [...this.snapshot.logs];
     return {
       ...this.snapshot,
-      logs: [...this.snapshot.logs],
+      logs,
+      diagnostics:
+        this.snapshot.state === 'failed'
+          ? parseBuildDiagnostics(logs)
+          : [...this.snapshot.diagnostics],
     };
   }
 
-  start(mode: JobMode, projectRoot: string): JobSnapshot {
+  start(mode: JobMode, projectRoot: string, timeoutMs = DEFAULT_JOB_TIMEOUT_MS): JobSnapshot {
     if (this.child) {
       throw new Error('An xtool job is already running. Check status or cancel it first.');
     }
+
     const spec = buildXtoolCommand(mode, projectRoot);
+    this.activeDistro =
+      process.platform === 'win32' ? parseWslTarget(projectRoot).distribution : null;
     this.cancelled = false;
+    this.timedOut = false;
+    this.logBytes = 0;
     this.snapshot = {
       mode,
       state: 'running',
@@ -349,35 +440,55 @@ export class XtoolJobManager {
       projectRoot,
       startedAt: new Date().toISOString(),
       endedAt: null,
-      logs: [`Started xtool ${mode === 'build' ? 'dev build' : 'dev'}.`],
+      timedOut: false,
+      logs: [],
+      diagnostics: [],
     };
+    this.appendLog(`Started xtool ${mode === 'build' ? 'dev build' : 'dev'}.`);
 
     const child = spawn(spec.command, spec.args, {
       cwd: spec.cwd,
       shell: false,
       windowsHide: true,
+      detached: process.platform !== 'win32',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     this.child = child;
+
+    this.jobTimer = setTimeout(() => {
+      if (this.child === child) {
+        this.timedOut = true;
+        this.appendLog(`Job exceeded ${Math.round(timeoutMs / 1000)}s timeout; terminating.`);
+        void this.terminateProcessTree(child);
+      }
+    }, timeoutMs);
 
     child.stdout?.on('data', (d: Buffer) => this.appendLog(d.toString('utf8')));
     child.stderr?.on('data', (d: Buffer) => this.appendLog(d.toString('utf8')));
 
     child.on('error', () => {
+      this.clearTimer();
       this.child = null;
       this.snapshot.state = 'failed';
       this.snapshot.endedAt = new Date().toISOString();
       this.appendLog('Failed to spawn xtool process. Check WSL and xtool installation.');
+      this.snapshot.diagnostics = parseBuildDiagnostics(this.snapshot.logs);
       this.notifyWaiters();
     });
 
     child.on('close', (code) => {
+      this.clearTimer();
       this.child = null;
       this.snapshot.exitCode = code;
       this.snapshot.endedAt = new Date().toISOString();
+      this.snapshot.timedOut = this.timedOut;
+
       if (this.cancelled) {
         this.snapshot.state = 'cancelled';
         this.appendLog('Job cancelled.');
+      } else if (this.timedOut) {
+        this.snapshot.state = 'failed';
+        this.appendLog('xtool job timed out.');
       } else if (code === 0) {
         this.snapshot.state = 'completed';
         this.appendLog(`xtool ${mode === 'build' ? 'dev build' : 'dev'} completed successfully.`);
@@ -385,10 +496,48 @@ export class XtoolJobManager {
         this.snapshot.state = 'failed';
         this.appendLog(`xtool exited with code ${code ?? 'unknown'}.`);
       }
+
+      this.snapshot.diagnostics =
+        this.snapshot.state === 'failed' ? parseBuildDiagnostics(this.snapshot.logs) : [];
       this.notifyWaiters();
     });
 
     return this.getStatus();
+  }
+
+  private async terminateProcessTree(child: ChildProcess): Promise<void> {
+    const pid = child.pid;
+    if (!pid) {
+      child.kill();
+      return;
+    }
+
+    if (process.platform === 'win32') {
+      await runProcess(
+        { command: 'taskkill', args: ['/PID', String(pid), '/T', '/F'] },
+        { timeoutMs: 4000 },
+      );
+      const pkillArgs = this.activeDistro
+        ? ['--distribution', this.activeDistro, '--exec', 'pkill', '-TERM', '-f', 'xtool dev']
+        : ['--exec', 'pkill', '-TERM', '-f', 'xtool dev'];
+      await runProcess({ command: 'wsl.exe', args: pkillArgs }, { timeoutMs: 4000 });
+      return;
+    }
+
+    try {
+      process.kill(-pid, 'SIGTERM');
+    } catch {
+      child.kill('SIGTERM');
+    }
+    setTimeout(() => {
+      if (this.child === child) {
+        try {
+          process.kill(-pid, 'SIGKILL');
+        } catch {
+          child.kill('SIGKILL');
+        }
+      }
+    }, 1500);
   }
 
   async wait(timeoutMs: number): Promise<JobSnapshot> {
@@ -406,12 +555,29 @@ export class XtoolJobManager {
   }
 
   async cancel(): Promise<JobSnapshot> {
-    if (!this.child) {
+    const child = this.child;
+    if (!child) {
       return this.getStatus();
     }
     this.cancelled = true;
-    this.child.kill();
+    await this.terminateProcessTree(child);
     await this.wait(3000);
     return this.getStatus();
+  }
+
+  disposeSync(): void {
+    const child = this.child;
+    this.clearTimer();
+    if (!child) return;
+    const pid = child.pid;
+    if (process.platform !== 'win32' && pid) {
+      try {
+        process.kill(-pid, 'SIGTERM');
+      } catch {
+        child.kill();
+      }
+    } else {
+      child.kill();
+    }
   }
 }

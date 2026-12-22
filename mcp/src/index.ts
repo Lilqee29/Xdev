@@ -1,10 +1,15 @@
 #!/usr/bin/env node
+import os from 'node:os';
 import path from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
+import { requireApproval, type SensitiveAction } from './permissions.js';
+import { querySourceKitLsp } from './sourcekit.js';
 import {
+  ApprovedProjectRegistry,
   canonicalRoot,
+  confineScreenshotPath,
   createProjectFile,
   createStarterProject,
   listProjectFiles,
@@ -20,12 +25,13 @@ import {
   XtoolJobManager,
 } from './xtool.js';
 
-let activeProjectRoot: string | null = null;
+const registry = new ApprovedProjectRegistry();
 const jobs = new XtoolJobManager();
 
-function textResult(payload: unknown, isError = false) {
+function structuredResult(payload: Record<string, unknown>, isError = false) {
   return {
     content: [{ type: 'text' as const, text: JSON.stringify(payload, null, 2) }],
+    structuredContent: payload,
     isError,
   };
 }
@@ -34,130 +40,180 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : 'Unexpected error.';
 }
 
-async function resolveProjectRoot(explicitRoot?: string): Promise<string> {
-  const target = explicitRoot ?? activeProjectRoot;
-  if (!target) {
-    throw new Error('No active XDev project. Call xdev_open_project or xdev_create_project first.');
-  }
-  return canonicalRoot(target);
-}
-
 async function verifyXtoolProject(root: string): Promise<void> {
   await readProjectFile(root, 'Package.swift');
   await readProjectFile(root, 'xtool.yml');
 }
 
+function getApprovedScreenshotBaseDir(): string {
+  const configured = process.env.XDEV_MCP_SCREENSHOT_DIR?.trim();
+  if (configured) {
+    return path.resolve(configured);
+  }
+  const active = registry.getActive();
+  if (active) {
+    return path.join(active, '.xdev-screenshots');
+  }
+  return path.join(os.tmpdir(), 'xdev-mcp-screenshots');
+}
+
 const server = new McpServer({
   name: 'xdev-mcp',
-  version: '0.1.0',
+  version: '0.2.0',
 });
+
+async function checkSensitivePermission(
+  action: SensitiveAction,
+  summary: string,
+  approved?: boolean,
+): Promise<{ allowed: boolean; reason?: string }> {
+  return requireApproval({
+    action,
+    summary,
+    approved,
+    elicit: async (message) => {
+      const res = await server.server.elicitInput({
+        message,
+        requestedSchema: {
+          type: 'object',
+          properties: {
+            confirm: {
+              type: 'boolean',
+              title: 'Approve operation',
+              description: message,
+              default: false,
+            },
+          },
+          required: ['confirm'],
+        },
+      });
+      return res.action === 'accept' && res.content?.confirm === true;
+    },
+  });
+}
 
 server.tool(
   'xdev_open_project',
-  'Open and validate an existing XDev/xtool project folder (must contain Package.swift and xtool.yml).',
+  'Open, validate, and approve an existing XDev/xtool project folder (must contain Package.swift and xtool.yml).',
   {
     path: z.string().min(1).describe('Path to the XDev project folder.'),
   },
+  { readOnlyHint: true, idempotentHint: true },
   async ({ path: projectPath }) => {
     try {
       const root = await canonicalRoot(projectPath);
       await verifyXtoolProject(root);
-      activeProjectRoot = root;
+      registry.approve(root);
       const files = await listProjectFiles(root);
-      return textResult({ ok: true, root, files });
+      return structuredResult({ ok: true, root, approved: true, files });
     } catch (err) {
-      return textResult({ ok: false, error: errorMessage(err) }, true);
+      return structuredResult({ ok: false, error: errorMessage(err) }, true);
     }
   },
 );
 
 server.tool(
   'xdev_create_project',
-  'Create a new dependency-free SwiftUI + xtool starter project in a parent directory without overwriting existing files.',
+  'Create and approve a new dependency-free SwiftUI + xtool starter project in a parent directory without overwriting existing files.',
   {
     parentDir: z.string().min(1).describe('Existing parent directory where the project folder will be created.'),
     name: z.string().min(1).max(48).describe('Project name (starts with a letter, letters/numbers/underscores only).'),
   },
+  { destructiveHint: false, idempotentHint: false },
   async ({ parentDir, name }) => {
     try {
       const created = await createStarterProject(parentDir, name);
-      activeProjectRoot = created.root;
-      return textResult({ ok: true, ...created });
+      registry.approve(created.root);
+      return structuredResult({ ok: true, approved: true, ...created });
     } catch (err) {
-      return textResult({ ok: false, error: errorMessage(err) }, true);
+      return structuredResult({ ok: false, error: errorMessage(err) }, true);
     }
   },
 );
 
 server.tool(
   'xdev_list_files',
-  'List safe, editable source files in the active XDev project.',
+  'List safe, editable source files in an approved XDev project.',
   {
-    projectRoot: z.string().optional().describe('Optional project root; defaults to the currently opened project.'),
+    projectRoot: z.string().optional().describe('Optional approved project root; defaults to the active project.'),
   },
+  { readOnlyHint: true, idempotentHint: true },
   async ({ projectRoot }) => {
     try {
-      const root = await resolveProjectRoot(projectRoot);
+      const root = await registry.resolveApproved(projectRoot);
       const files = await listProjectFiles(root);
-      return textResult({ ok: true, root, files });
+      return structuredResult({ ok: true, root, files });
     } catch (err) {
-      return textResult({ ok: false, error: errorMessage(err) }, true);
+      return structuredResult({ ok: false, error: errorMessage(err) }, true);
     }
   },
 );
 
 server.tool(
   'xdev_read_file',
-  'Read a UTF-8 file inside the XDev project (confined to project root, max 2 MiB).',
+  'Read a UTF-8 file inside an approved XDev project (confined to project root, max 2 MiB).',
   {
     relativePath: z.string().min(1).describe('Slash-separated relative path inside the project.'),
-    projectRoot: z.string().optional().describe('Optional project root; defaults to the currently opened project.'),
+    projectRoot: z.string().optional().describe('Optional approved project root; defaults to the active project.'),
   },
+  { readOnlyHint: true, idempotentHint: true },
   async ({ relativePath, projectRoot }) => {
     try {
-      const root = await resolveProjectRoot(projectRoot);
+      const root = await registry.resolveApproved(projectRoot);
       const content = await readProjectFile(root, relativePath);
-      return textResult({ ok: true, relativePath, content });
+      return structuredResult({ ok: true, relativePath, content });
     } catch (err) {
-      return textResult({ ok: false, error: errorMessage(err) }, true);
+      return structuredResult({ ok: false, error: errorMessage(err) }, true);
     }
   },
 );
 
 server.tool(
   'xdev_create_file',
-  'Create a new text file in an existing directory of the XDev project. Never overwrites existing files.',
+  'Create a new text file in an existing directory of an approved XDev project. Requires approval and never overwrites.',
   {
     relativePath: z.string().min(1).describe('Slash-separated relative path for the new file.'),
     content: z.string().optional().describe('Optional initial UTF-8 file content.'),
-    projectRoot: z.string().optional().describe('Optional project root; defaults to the currently opened project.'),
+    projectRoot: z.string().optional().describe('Optional approved project root; defaults to the active project.'),
+    approved: z.boolean().optional().describe('Explicit user approval flag for creating this file.'),
   },
-  async ({ relativePath, content, projectRoot }) => {
+  { destructiveHint: false, idempotentHint: false },
+  async ({ relativePath, content, projectRoot, approved }) => {
     try {
-      const root = await resolveProjectRoot(projectRoot);
+      const root = await registry.resolveApproved(projectRoot);
+      const gate = await checkSensitivePermission('write', `create ${relativePath}`, approved);
+      if (!gate.allowed) {
+        return structuredResult({ ok: false, approvalRequired: true, error: gate.reason }, true);
+      }
       await createProjectFile(root, relativePath, content ?? '');
-      return textResult({ ok: true, relativePath });
+      return structuredResult({ ok: true, relativePath });
     } catch (err) {
-      return textResult({ ok: false, error: errorMessage(err) }, true);
+      return structuredResult({ ok: false, error: errorMessage(err) }, true);
     }
   },
 );
 
 server.tool(
   'xdev_write_file',
-  'Save updated UTF-8 content to an existing file in the XDev project.',
+  'Save updated UTF-8 content to an existing file in an approved XDev project. Requires approval.',
   {
     relativePath: z.string().min(1).describe('Slash-separated relative path of an existing file.'),
     content: z.string().describe('Full updated UTF-8 file content.'),
-    projectRoot: z.string().optional().describe('Optional project root; defaults to the currently opened project.'),
+    projectRoot: z.string().optional().describe('Optional approved project root; defaults to the active project.'),
+    approved: z.boolean().optional().describe('Explicit user approval flag for overwriting this file.'),
   },
-  async ({ relativePath, content, projectRoot }) => {
+  { destructiveHint: true, idempotentHint: true },
+  async ({ relativePath, content, projectRoot, approved }) => {
     try {
-      const root = await resolveProjectRoot(projectRoot);
+      const root = await registry.resolveApproved(projectRoot);
+      const gate = await checkSensitivePermission('write', `write ${relativePath}`, approved);
+      if (!gate.allowed) {
+        return structuredResult({ ok: false, approvalRequired: true, error: gate.reason }, true);
+      }
       await writeProjectFile(root, relativePath, content);
-      return textResult({ ok: true, relativePath });
+      return structuredResult({ ok: true, relativePath });
     } catch (err) {
-      return textResult({ ok: false, error: errorMessage(err) }, true);
+      return structuredResult({ ok: false, error: errorMessage(err) }, true);
     }
   },
 );
@@ -166,164 +222,312 @@ server.tool(
   'xdev_check_setup',
   'Check WSL, Swift, darwin Swift SDK, and xtool availability without accessing credentials.',
   {
-    projectRoot: z.string().optional().describe('Optional project root to target a specific WSL distribution.'),
+    projectRoot: z.string().optional().describe('Optional approved project root to target a specific WSL distribution.'),
   },
+  { readOnlyHint: true, idempotentHint: true },
   async ({ projectRoot }) => {
     try {
-      const checks = await checkSetup(projectRoot ?? activeProjectRoot ?? undefined);
-      return textResult({ ok: checks.every((c) => c.ok), checks });
+      const root = projectRoot ? await registry.resolveApproved(projectRoot) : (registry.getActive() ?? undefined);
+      const checks = await checkSetup(root);
+      const allOk = checks.every((c) => c.ok);
+      return structuredResult({ ok: allOk, checks }, !allOk);
     } catch (err) {
-      return textResult({ ok: false, error: errorMessage(err) }, true);
+      return structuredResult({ ok: false, error: errorMessage(err) }, true);
     }
   },
 );
 
 server.tool(
   'xdev_check_swift',
-  'Run Swift syntax-only parser (`swiftc -frontend -parse -`) on provided Swift code or a project file.',
+  'Run Swift syntax-only parser (`swiftc -frontend -parse -`) on provided Swift code or an approved project file.',
   {
     content: z.string().optional().describe('Swift source text to check. If omitted, relativePath must be provided.'),
     relativePath: z.string().optional().describe('Project file path to read and syntax-check.'),
-    projectRoot: z.string().optional().describe('Optional project root; defaults to the currently opened project.'),
+    projectRoot: z.string().optional().describe('Optional approved project root; defaults to the active project.'),
   },
+  { readOnlyHint: true, idempotentHint: true },
   async ({ content, relativePath, projectRoot }) => {
     try {
       let source = content;
-      const root = projectRoot ?? activeProjectRoot ?? undefined;
+      const root =
+        projectRoot !== undefined || relativePath !== undefined
+          ? await registry.resolveApproved(projectRoot)
+          : (registry.getActive() ?? undefined);
+
       if (source === undefined) {
         if (!relativePath) {
           throw new Error('Provide either content or relativePath.');
         }
-        const resolvedRoot = await resolveProjectRoot(projectRoot);
-        source = await readProjectFile(resolvedRoot, relativePath);
+        source = await readProjectFile(root!, relativePath);
       }
       const result = await checkSwiftSyntax(source, root);
-      return textResult(result);
+      return structuredResult({ ...result }, !result.ok);
     } catch (err) {
-      return textResult({ ok: false, error: errorMessage(err) }, true);
+      return structuredResult({ ok: false, error: errorMessage(err) }, true);
     }
   },
 );
 
 server.tool(
   'xdev_format_swift',
-  'Format Swift source code using `swift format` in WSL/Linux. Optionally writes formatted output back to relativePath.',
+  'Format Swift source code using `swift format` in WSL/Linux. Setting apply: true requires approval.',
   {
     content: z.string().optional().describe('Swift source text to format. If omitted, relativePath must be provided.'),
     relativePath: z.string().optional().describe('Project file path to format.'),
     apply: z.boolean().optional().describe('If true and relativePath is provided, save the formatted result back to the file.'),
-    projectRoot: z.string().optional().describe('Optional project root; defaults to the currently opened project.'),
+    projectRoot: z.string().optional().describe('Optional approved project root; defaults to the active project.'),
+    approved: z.boolean().optional().describe('Explicit user approval flag when apply is true.'),
   },
-  async ({ content, relativePath, apply, projectRoot }) => {
+  { destructiveHint: false, idempotentHint: true },
+  async ({ content, relativePath, apply, projectRoot, approved }) => {
     try {
-      const root = await resolveProjectRoot(projectRoot);
+      const root = await registry.resolveApproved(projectRoot);
       const source =
         content ??
         (relativePath ? await readProjectFile(root, relativePath) : undefined);
       if (source === undefined) {
         throw new Error('Provide either content or relativePath.');
       }
+      if (apply && relativePath) {
+        const gate = await checkSensitivePermission('write', `format and save ${relativePath}`, approved);
+        if (!gate.allowed) {
+          return structuredResult({ ok: false, approvalRequired: true, error: gate.reason }, true);
+        }
+      }
       const formatted = await formatSwiftSource(source, root);
       if (apply && relativePath) {
         await writeProjectFile(root, relativePath, formatted);
       }
-      return textResult({ ok: true, applied: Boolean(apply && relativePath), formatted });
+      return structuredResult({ ok: true, applied: Boolean(apply && relativePath), formatted });
     } catch (err) {
-      return textResult({ ok: false, error: errorMessage(err) }, true);
+      return structuredResult({ ok: false, error: errorMessage(err) }, true);
     }
   },
 );
 
 server.tool(
   'xdev_build',
-  'Run `xtool dev build` (build-only, no device deploy) in the active XDev project.',
+  'Run `xtool dev build` (build-only, no device deploy) in an approved XDev project. Requires approval.',
   {
-    projectRoot: z.string().optional().describe('Optional project root; defaults to the currently opened project.'),
+    projectRoot: z.string().optional().describe('Optional approved project root; defaults to the active project.'),
     waitMs: z.number().int().min(0).max(120_000).optional().describe('Milliseconds to wait for completion before returning status (default 15000).'),
+    approved: z.boolean().optional().describe('Explicit user approval flag for running `xtool dev build`.'),
   },
-  async ({ projectRoot, waitMs }) => {
+  { destructiveHint: false, idempotentHint: true },
+  async ({ projectRoot, waitMs, approved }) => {
     try {
-      const root = await resolveProjectRoot(projectRoot);
+      const root = await registry.resolveApproved(projectRoot);
       await verifyXtoolProject(root);
+      const gate = await checkSensitivePermission('build', `xtool dev build in ${root}`, approved);
+      if (!gate.allowed) {
+        return structuredResult({ ok: false, approvalRequired: true, error: gate.reason }, true);
+      }
       jobs.start('build', root);
       const status = await jobs.wait(waitMs ?? 15_000);
-      return textResult({ ok: status.state !== 'failed', ...status });
+      const isFailure = status.state === 'failed' || status.state === 'cancelled';
+      return structuredResult({ ok: !isFailure, ...status }, isFailure);
     } catch (err) {
-      return textResult({ ok: false, error: errorMessage(err) }, true);
+      return structuredResult({ ok: false, error: errorMessage(err) }, true);
     }
   },
 );
 
 server.tool(
   'xdev_run',
-  'Run `xtool dev` (build, sign, install, and launch on a connected iPhone) in the active XDev project.',
+  'Run `xtool dev` (build, sign, install, and launch on a connected iPhone) in an approved XDev project. Requires approval.',
   {
-    projectRoot: z.string().optional().describe('Optional project root; defaults to the currently opened project.'),
+    projectRoot: z.string().optional().describe('Optional approved project root; defaults to the active project.'),
     waitMs: z.number().int().min(0).max(120_000).optional().describe('Milliseconds to wait before returning current job status (default 5000).'),
+    approved: z.boolean().optional().describe('Explicit user approval flag for deploying to a physical iPhone.'),
   },
-  async ({ projectRoot, waitMs }) => {
+  { destructiveHint: false, openWorldHint: true },
+  async ({ projectRoot, waitMs, approved }) => {
     try {
-      const root = await resolveProjectRoot(projectRoot);
+      const root = await registry.resolveApproved(projectRoot);
       await verifyXtoolProject(root);
+      const gate = await checkSensitivePermission('deploy', `xtool dev deploy in ${root}`, approved);
+      if (!gate.allowed) {
+        return structuredResult({ ok: false, approvalRequired: true, error: gate.reason }, true);
+      }
       jobs.start('run', root);
       const status = await jobs.wait(waitMs ?? 5000);
-      return textResult({ ok: status.state !== 'failed', ...status });
+      const isFailure = status.state === 'failed' || status.state === 'cancelled';
+      return structuredResult({ ok: !isFailure, ...status }, isFailure);
     } catch (err) {
-      return textResult({ ok: false, error: errorMessage(err) }, true);
+      return structuredResult({ ok: false, error: errorMessage(err) }, true);
     }
   },
 );
 
 server.tool(
   'xdev_job_status',
-  'Get the status and sanitized log tail of the active or most recent xtool build/run job.',
+  'Get the status, actionable diagnostics, and sanitized log tail of the active or most recent xtool job.',
   {
     waitMs: z.number().int().min(0).max(60_000).optional().describe('Optional milliseconds to wait if a job is currently running.'),
   },
+  { readOnlyHint: true, idempotentHint: true },
   async ({ waitMs }) => {
     const status = waitMs ? await jobs.wait(waitMs) : jobs.getStatus();
-    return textResult({ ok: status.state !== 'failed', ...status });
+    const isFailure = status.state === 'failed';
+    return structuredResult({ ok: !isFailure, ...status }, isFailure);
   },
 );
 
 server.tool(
   'xdev_cancel_job',
-  'Cancel the currently running xtool build/run job.',
+  'Cancel the currently running xtool build/run job and clean up its process tree.',
   {},
+  { destructiveHint: true, idempotentHint: true },
   async () => {
     const status = await jobs.cancel();
-    return textResult({ ok: true, ...status });
+    return structuredResult({ ok: true, ...status });
   },
 );
 
 server.tool(
   'xdev_device_status',
-  'Check whether external `pymobiledevice3` is available for device inspection and screenshots.',
+  'Check whether external `pymobiledevice3` is installed and detect connected iPhones (redacted, no UDIDs).',
   {},
+  { readOnlyHint: true, idempotentHint: true },
   async () => {
     const result = await checkDeviceTool();
-    return textResult(result);
+    return structuredResult({ ...result });
   },
 );
 
 server.tool(
   'xdev_screenshot',
-  'Capture a PNG screenshot from a USB-connected iPhone using an existing `pymobiledevice3` installation.',
+  'Capture a PNG screenshot from a USB-connected iPhone into the approved screenshot directory and return native MCP image content. Requires approval.',
   {
-    outputPath: z.string().min(1).describe('Destination PNG file path on the local filesystem.'),
+    outputPath: z.string().min(1).describe('Filename or relative/confined .png path inside the approved screenshot directory.'),
+    approved: z.boolean().optional().describe('Explicit user approval flag for capturing a device screenshot.'),
   },
-  async ({ outputPath }) => {
+  { destructiveHint: false, readOnlyHint: false },
+  async ({ outputPath, approved }) => {
     try {
-      const resolved = path.resolve(outputPath);
-      const result = await captureDeviceScreenshot(resolved);
-      return textResult(result, !result.ok);
+      const gate = await checkSensitivePermission('capture', `device screenshot to ${outputPath}`, approved);
+      if (!gate.allowed) {
+        return structuredResult({ ok: false, approvalRequired: true, error: gate.reason }, true);
+      }
+      const confined = await confineScreenshotPath(outputPath, getApprovedScreenshotBaseDir());
+      const result = await captureDeviceScreenshot(confined);
+      if (!result.ok || !result.base64Png) {
+        return structuredResult({ ok: false, message: result.message }, true);
+      }
+      const summary = { ok: true, path: result.path, message: result.message };
+      return {
+        content: [
+          { type: 'text' as const, text: JSON.stringify(summary, null, 2) },
+          { type: 'image' as const, data: result.base64Png, mimeType: 'image/png' },
+        ],
+        structuredContent: summary,
+        isError: false,
+      };
     } catch (err) {
-      return textResult({ ok: false, error: errorMessage(err) }, true);
+      return structuredResult({ ok: false, error: errorMessage(err) }, true);
     }
   },
 );
 
+server.tool(
+  'xdev_lsp_definition',
+  'Query project-scoped SourceKit-LSP for symbol definition location at a 0-based line and character.',
+  {
+    relativePath: z.string().min(1).describe('Relative Swift file path inside the approved project.'),
+    line: z.number().int().min(0).describe('0-based line number.'),
+    character: z.number().int().min(0).describe('0-based character offset.'),
+    projectRoot: z.string().optional().describe('Optional approved project root; defaults to the active project.'),
+  },
+  { readOnlyHint: true, idempotentHint: true },
+  async ({ relativePath, line, character, projectRoot }) => {
+    try {
+      const root = await registry.resolveApproved(projectRoot);
+      const content = await readProjectFile(root, relativePath);
+      const res = await querySourceKitLsp({
+        projectRoot: root,
+        relativePath,
+        content,
+        action: 'definition',
+        position: { line, character },
+      });
+      return structuredResult({ ...res }, !res.ok);
+    } catch (err) {
+      return structuredResult({ ok: false, error: errorMessage(err) }, true);
+    }
+  },
+);
+
+server.tool(
+  'xdev_lsp_hover',
+  'Query project-scoped SourceKit-LSP for type/documentation hover info at a 0-based line and character.',
+  {
+    relativePath: z.string().min(1).describe('Relative Swift file path inside the approved project.'),
+    line: z.number().int().min(0).describe('0-based line number.'),
+    character: z.number().int().min(0).describe('0-based character offset.'),
+    projectRoot: z.string().optional().describe('Optional approved project root; defaults to the active project.'),
+  },
+  { readOnlyHint: true, idempotentHint: true },
+  async ({ relativePath, line, character, projectRoot }) => {
+    try {
+      const root = await registry.resolveApproved(projectRoot);
+      const content = await readProjectFile(root, relativePath);
+      const res = await querySourceKitLsp({
+        projectRoot: root,
+        relativePath,
+        content,
+        action: 'hover',
+        position: { line, character },
+      });
+      return structuredResult({ ...res }, !res.ok);
+    } catch (err) {
+      return structuredResult({ ok: false, error: errorMessage(err) }, true);
+    }
+  },
+);
+
+server.tool(
+  'xdev_lsp_completion',
+  'Query project-scoped SourceKit-LSP for Swift code completions at a 0-based line and character.',
+  {
+    relativePath: z.string().min(1).describe('Relative Swift file path inside the approved project.'),
+    line: z.number().int().min(0).describe('0-based line number.'),
+    character: z.number().int().min(0).describe('0-based character offset.'),
+    projectRoot: z.string().optional().describe('Optional approved project root; defaults to the active project.'),
+  },
+  { readOnlyHint: true, idempotentHint: true },
+  async ({ relativePath, line, character, projectRoot }) => {
+    try {
+      const root = await registry.resolveApproved(projectRoot);
+      const content = await readProjectFile(root, relativePath);
+      const res = await querySourceKitLsp({
+        projectRoot: root,
+        relativePath,
+        content,
+        action: 'completion',
+        position: { line, character },
+      });
+      return structuredResult({ ...res }, !res.ok);
+    } catch (err) {
+      return structuredResult({ ok: false, error: errorMessage(err) }, true);
+    }
+  },
+);
+
+const cleanup = () => {
+  jobs.disposeSync();
+};
+process.on('exit', cleanup);
+process.on('SIGINT', () => {
+  cleanup();
+  process.exit(0);
+});
+process.on('SIGTERM', () => {
+  cleanup();
+  process.exit(0);
+});
+
 async function main() {
+  await registry.loadFromEnv();
   const transport = new StdioServerTransport();
   await server.connect(transport);
 }

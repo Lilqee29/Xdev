@@ -5,6 +5,106 @@ import path from 'node:path';
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_ENTRIES = 10_000;
 
+/**
+ * Tracks explicitly approved project root directories for this MCP session.
+ */
+export class ApprovedProjectRegistry {
+  private readonly roots = new Set<string>();
+  private activeRoot: string | null = null;
+
+  async loadFromEnv(): Promise<void> {
+    const raw = process.env.XDEV_MCP_APPROVED_ROOTS;
+    if (!raw) return;
+    for (const entry of raw.split(path.delimiter).map((s) => s.trim()).filter(Boolean)) {
+      try {
+        const resolved = await canonicalRoot(entry);
+        this.roots.add(resolved);
+      } catch {
+        // Ignore invalid env entries rather than crashing startup.
+      }
+    }
+  }
+
+  approve(canonicalProjectRoot: string): void {
+    this.roots.add(canonicalProjectRoot);
+    this.activeRoot = canonicalProjectRoot;
+  }
+
+  isApproved(canonicalProjectRoot: string): boolean {
+    return this.roots.has(canonicalProjectRoot);
+  }
+
+  getActive(): string | null {
+    return this.activeRoot;
+  }
+
+  listApproved(): string[] {
+    return [...this.roots];
+  }
+
+  async resolveApproved(explicitRoot?: string): Promise<string> {
+    const target = explicitRoot ?? this.activeRoot;
+    if (!target) {
+      throw new Error('No active XDev project. Call xdev_open_project or xdev_create_project first.');
+    }
+    const resolved = await canonicalRoot(target);
+    if (!this.roots.has(resolved)) {
+      throw new Error(
+        'Project folder is not approved. Call xdev_open_project or xdev_create_project on it first.',
+      );
+    }
+    return resolved;
+  }
+}
+
+/**
+ * Confine a screenshot destination path to an approved directory and require `.png`.
+ */
+export async function confineScreenshotPath(
+  requestedPath: string,
+  approvedBaseDir: string,
+): Promise<string> {
+  if (!requestedPath || /[\x00-\x1f\x7f]/.test(requestedPath)) {
+    throw new Error('Invalid screenshot path.');
+  }
+  await fs.mkdir(approvedBaseDir, { recursive: true });
+  const baseReal = await fs.realpath(approvedBaseDir);
+
+  const candidate = path.isAbsolute(requestedPath)
+    ? path.resolve(requestedPath)
+    : path.resolve(baseReal, requestedPath);
+
+  if (path.extname(candidate).toLowerCase() !== '.png') {
+    throw new Error('Screenshot destination must end with .png.');
+  }
+
+  const rel = path.relative(baseReal, candidate);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
+    throw new Error(`Screenshot destination must be inside the approved directory: ${baseReal}`);
+  }
+
+  const parentDir = path.dirname(candidate);
+  await fs.mkdir(parentDir, { recursive: true });
+  const parentReal = await fs.realpath(parentDir);
+  const parentRel = path.relative(baseReal, parentReal);
+  if (parentRel.startsWith('..') || path.isAbsolute(parentRel)) {
+    throw new Error('Screenshot parent directory escapes the approved directory.');
+  }
+
+  try {
+    const stat = await fs.lstat(candidate);
+    if (stat.isSymbolicLink()) {
+      throw new Error('Screenshot destination cannot be a symlink.');
+    }
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+      throw err;
+    }
+  }
+
+  return path.join(parentReal, path.basename(candidate));
+}
+
 const RESERVED_WINDOWS_NAMES = new Set([
   'con', 'prn', 'aux', 'nul',
   'com1', 'com2', 'com3', 'com4', 'com5', 'com6', 'com7', 'com8', 'com9',
