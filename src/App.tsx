@@ -7,7 +7,7 @@ import {
   Activity, ArrowDownToLine, ArrowRight, Cable, Check, ChevronDown, ChevronRight,
   CircleAlert, CircleHelp, Code2, FileCode2, FileText, Folder, FolderOpen,
   GitBranch, History, Layers3, LoaderCircle, Menu, Play, Save, Search,
-  Settings2, Smartphone, Square, Terminal, Wifi, X, Puzzle, UserRound, RefreshCw, CloudDownload,
+  Settings2, Smartphone, Square, Terminal, Wifi, X, Puzzle, UserRound, RefreshCw, CloudDownload, WandSparkles,
 } from 'lucide-react';
 
 import { Extensions, useSwiftSnippetProvider } from './ExtensionManager';
@@ -17,6 +17,8 @@ import { loadPreferences, savePreferences, type Preferences } from './preference
 import { QuickOpen } from './QuickOpen';
 import { ToolUpdates } from './ToolUpdates';
 import { SetupWizard } from './SetupWizard';
+import { EditorMigration, useImportedSnippets } from './EditorMigration';
+import { loadImportState, saveImportState, type ImportState } from './editorImport';
 
 type Page = 'workspace' | 'setup' | 'releases' | 'progress' | 'extensions' | 'profile' | 'updates';
 type Project = { root: string; files: string[] };
@@ -26,6 +28,7 @@ type Log = { time: string; text: string };
 const isDesktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 const exampleFiles: Record<string,string> = {
   'Sources/Hello/ContentView.swift': 'import SwiftUI\n\nstruct ContentView: View {\n    var body: some View {\n        VStack(spacing: 16) {\n            Image(systemName: "sparkles")\n                .font(.largeTitle)\n\n            Text("Hello, XDev!")\n                .font(.headline)\n\n            Text("Built on Windows.")\n                .foregroundStyle(.secondary)\n        }\n        .padding(32)\n    }\n}\n',
+  'example.json': '{"name":"XDev","items":[1,2,3]}',
   'xtool.yml': '# Example configuration — not a buildable project\n',
   'README.md': '# XDev editor demo\n\nOpen a local xtool project in the desktop app to build it.\n',
 };
@@ -62,6 +65,9 @@ export default function App() {
   const [storageError, setStorageError] = useState(loadedPreferences.error);
   const updatePreferences = (next: Preferences) => { setPreferences(next); setStorageError(savePreferences(next)); };
   useSwiftSnippetProvider(preferences.enabledExtensions);
+  const [editorImport,setEditorImport]=useState(loadImportState);
+  const updateEditorImport=(next:ImportState)=>{setEditorImport(next);if(!saveImportState(next))setNotice('Editor settings could not be persisted.');};
+  useImportedSnippets(editorImport);
   const [quickOpen, setQuickOpen] = useState(false);
   const [page, setPage] = useState<Page>(()=>{
     if (!isDesktop) return 'workspace';
@@ -77,6 +83,9 @@ export default function App() {
   const [status, setStatus] = useState('ready');
   const [busy, setBusy] = useState(false);
   const [fileBusy, setFileBusy] = useState(false);
+  const [formatting,setFormatting]=useState(false);
+  const editorRef=useRef<monaco.editor.IStandaloneCodeEditor|null>(null);
+  const formatLock=useRef(false);
   const [notice, setNotice] = useState('');
   const [checks, setChecks] = useState<CheckResult[] | null>(null);
   const [checking, setChecking] = useState(false);
@@ -115,6 +124,7 @@ export default function App() {
   useEffect(() => { if(logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight; },[logs, logOpen]);
 
   const openFile = async (path:string, preserveCheck = true) => {
+    if(formatLock.current)return;
     if (path === current && preserveCheck) return;
     if (dirty && preserveCheck && !window.confirm('Discard unsaved changes before opening another file?')) return;
     const sequence = ++fileSeq.current;
@@ -130,6 +140,7 @@ export default function App() {
   };
 
   const chooseProject = async () => {
+    if(formatLock.current)return;
     if (running) { setNotice('Stop the active command before changing projects.'); return; }
     if (dirty && !window.confirm('Discard unsaved changes before opening a project?')) return;
     setFileBusy(true);
@@ -156,13 +167,31 @@ export default function App() {
     finally { setFileBusy(false); }
   };
 
+  const canFormat = ['swift','json','javascript','typescript','html','css'].includes(languageOf(current));
+  const formatDocument = async ():Promise<string|null> => {
+    const editor=editorRef.current;const model=editor?.getModel();if(!editor||!model||!current||formatLock.current||fileBusy||!canFormat)return null;
+    const sequence=fileSeq.current;const before=model.getValue();const revision=model.getVersionId();formatLock.current=true;setFormatting(true);setNotice('');
+    try {
+      if(languageOf(current)==='swift'){
+        if(demo)throw Error('Swift formatting requires the native Windows app with Swift 6+ in WSL. Try example.json in the browser demo.');
+        const formatted=await invoke<string>('format_swift',{content:before});
+        if(fileSeq.current!==sequence||model.isDisposed()||model.getVersionId()!==revision)throw Error('The document changed while formatting. Try again.');
+        if(formatted!==before){editor.pushUndoStop();editor.executeEdits('xdev.swift-format',[{range:model.getFullModelRange(),text:formatted}]);editor.pushUndoStop();}
+      }else{const action=editor.getAction('editor.action.formatDocument');if(!action?.isSupported())throw Error('No formatter is available for this document.');await action.run();}
+      if(fileSeq.current!==sequence||model.isDisposed())throw Error('The document changed while formatting.');
+      const value=model.getValue();setSource(value);setNotice(value===before?'No formatting changes.':'Document formatted. Save to write changes.');return value;
+    }catch(error){setNotice('Formatting unavailable: '+String(error));return null;}finally{formatLock.current=false;setFormatting(false);}
+  };
+
   const saveFile = async ():Promise<boolean> => {
-    if (!current || fileBusy) return false;
+    if (!current || fileBusy || formatLock.current) return false;
     if (demo) {
       setNotice('Demo only — changes are not written to your computer.');
       return false;
     }
-    const path = current, content = source;
+    const path = current;
+    let content=source;
+    if(editorImport.options.formatOnSave&&canFormat&&editorRef.current?.getModel()&&page==='workspace'){const formatted=await formatDocument();if(formatted===null)return false;content=formatted;}
     setFileBusy(true);
     try {
       await invoke('save_file', {path,content});
@@ -173,7 +202,7 @@ export default function App() {
   };
 
   const runProject = async () => {
-    if (demo || !project || running || fileBusy) return;
+    if (demo || !project || running || fileBusy || formatLock.current) return;
     if (!window.confirm('Run xtool for this local project? Swift package builds can execute code. Only run projects you trust.')) return;
     if (dirty && !await saveFile()) return;
     setPage('workspace'); setLogOpen(true); setBusy(true); setNotice(''); setStatus('running');
@@ -212,6 +241,7 @@ export default function App() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
         e.preventDefault(); if(project && !fileBusy) {setPage('workspace'); setQuickOpen(true);}
       }
+      if(e.shiftKey&&e.altKey&&e.key.toLowerCase()==='f'){e.preventDefault();if(page==='workspace')void formatDocument();}
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault(); if(dirty) void saveFile();
       }
@@ -220,6 +250,8 @@ export default function App() {
     return () => window.removeEventListener('keydown',handler);
   });
   const mount:OnMount = editor => {
+    editorRef.current=editor;editor.onDidDispose(()=>{if(editorRef.current===editor)editorRef.current=null;});
+    editor.addCommand(monaco.KeyMod.Shift | monaco.KeyMod.Alt | monaco.KeyCode.KeyF,()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'f',shiftKey:true,altKey:true,cancelable:true}))); 
     editor.onDidChangeCursorPosition(e => setLine({line:e.position.lineNumber,col:e.position.column}));
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyP, () => {
       window.dispatchEvent(new KeyboardEvent('keydown', {key:'p', ctrlKey:true,cancelable:true}));
@@ -239,7 +271,7 @@ export default function App() {
       <div className="top-project"><Folder size={15}/><span>{project ? basename(project.root) : 'No project open'}</span></div>
       <div className="top-spacer"/>
       {demo && <span className="badge amber">Browser demo</span>}
-      <span className="version-badge">Preview 0.1.2</span>
+      <span className="version-badge">Preview 0.2.0</span>
       <button className="button ghost title-help" title="Profile and settings" aria-label="Profile and settings" onClick={()=>nav('profile')}><UserRound size={17}/>{preferences.nickname && <span className="profile-short">{preferences.nickname}</span>}</button>
       <button className="button ghost title-help" aria-label="Setup help" title="Setup help" onClick={()=>nav('setup')}><CircleHelp size={17}/></button>
     </header>
@@ -269,9 +301,10 @@ export default function App() {
           <div className="toolbar-spacer"/>
           {page==='workspace'&&<>
               <button className="button ghost" title="Quick open (Ctrl+P)" aria-label="Quick open" disabled={!project||fileBusy} onClick={()=>setQuickOpen(true)}><Search size={16}/><span>Find file</span></button>
-              <button className="button ghost save-btn" title="Save (Ctrl+S)" onClick={()=>void saveFile()} disabled={!dirty||fileBusy||demo}><Save size={16}/><span>Save</span></button>
+              <button className="button ghost" title="Format document (Shift+Alt+F)" aria-label="Format document" disabled={!current||fileBusy||formatting||!canFormat} onClick={()=>void formatDocument()}>{formatting?<LoaderCircle size={16} className="spin"/>:<WandSparkles size={16}/>}<span>Format</span></button>
+              <button className="button ghost save-btn" title="Save (Ctrl+S)" onClick={()=>void saveFile()} disabled={!dirty||fileBusy||formatting||demo}><Save size={16}/><span>Save</span></button>
               <button className="button stop-btn" onClick={()=>void stop()} disabled={!running||demo} title="Stop active command"><Square size={13} fill="currentColor"/><span>Stop</span></button>
-              <button className="button primary run-btn" disabled={running||fileBusy||!project||demo} onClick={()=>void runProject()}>{running?<LoaderCircle size={16} className="spin"/>:<Play size={15} fill="currentColor"/>}<span>{running?'Running':'Run project'}</span></button>
+              <button className="button primary run-btn" disabled={running||fileBusy||formatting||!project||demo} onClick={()=>void runProject()}>{running?<LoaderCircle size={16} className="spin"/>:<Play size={15} fill="currentColor"/>}<span>{running?'Running':'Run project'}</span></button>
             </>}
         </div>
         {notice&&<div role="status" className="notice"><CircleAlert size={16}/><span>{notice}</span><button aria-label="Dismiss" className="icon-btn" onClick={()=>setNotice('')}><X size={16}/></button></div>}
@@ -280,7 +313,7 @@ export default function App() {
             <section className="editor-region" aria-label="Code editor">
               {current?<><div className="editor-tab"><FileCode2 size={15} className="swift"/><span>{basename(current)}</span>{dirty&&<i className="dirty-dot"/>}<span className="tab-lang">{languageOf(current)}</span></div>
                 {demo&&<div className="demo-strip">Browser demo · file changes are temporary; native build actions are disabled.</div>}
-                <div className="editor-wrap"><Editor language={languageOf(current)} value={source} onChange={value=>setSource(value??'')} beforeMount={editorTheme} onMount={mount} theme={preferences.theme} options={{automaticLayout:true, fontSize:preferences.fontSize, fontFamily:'Cascadia Code, Consolas, monospace', fontLigatures:true, minimap:{enabled:preferences.minimap}, scrollbar:{verticalScrollbarSize:9,horizontalScrollbarSize:9}, smoothScrolling:true, padding:{top:16,bottom:16}, scrollBeyondLastLine:false, renderLineHighlight:'gutter', readOnly:fileBusy, tabSize:4, wordWrap:preferences.wordWrap?'on':'off',...extensionEditorOptions(preferences.enabledExtensions)}} loading={<div className="editor-loading"><LoaderCircle className="spin"/>Loading editor…</div>}/></div>
+                <div className="editor-wrap"><Editor language={languageOf(current)} value={source} onChange={value=>setSource(value??'')} beforeMount={editorTheme} onMount={mount} theme={preferences.theme} options={{automaticLayout:true, fontSize:preferences.fontSize, fontFamily:'Cascadia Code, Consolas, monospace', fontLigatures:true, minimap:{enabled:preferences.minimap}, scrollbar:{verticalScrollbarSize:9,horizontalScrollbarSize:9}, smoothScrolling:true, padding:{top:16,bottom:16}, scrollBeyondLastLine:false, renderLineHighlight:'gutter', readOnly:fileBusy, tabSize:editorImport.options.tabSize,insertSpaces:editorImport.options.insertSpaces,detectIndentation:false,lineNumbers:editorImport.options.lineNumbers,autoClosingBrackets:editorImport.options.autoClosingBrackets, wordWrap:preferences.wordWrap?'on':'off',...extensionEditorOptions(preferences.enabledExtensions)}} loading={<div className="editor-loading"><LoaderCircle className="spin"/>Loading editor…</div>}/></div>
               </>:<div className="empty-editor">
                 <div className="hero-symbol"><Code2 size={40} strokeWidth={1.4}/></div><h1>Your iOS workspace</h1><p>Open an existing xtool project to write Swift, build, and inspect command output in one place.</p>
                 <button className="button primary" disabled={fileBusy || running} onClick={()=>void chooseProject()}><FolderOpen size={17}/>{demo?'Try editor demo':'Open project folder'}<ArrowRight size={16}/></button>
@@ -301,11 +334,11 @@ export default function App() {
           </section>
         </>:<div className="page-scroll" key={page}><article className="info-page">
           {page==='extensions'&&storageError&&<p role="alert" className="page-note">{storageError}</p>}
-          {page==='extensions'&&<Extensions enabled={preferences.enabledExtensions} onChange={ids=>updatePreferences({...preferences,enabledExtensions:ids})}/>}
+          {page==='extensions'&&<><Extensions enabled={preferences.enabledExtensions} onChange={ids=>updatePreferences({...preferences,enabledExtensions:ids})}/><EditorMigration state={editorImport} preferences={preferences} onChange={updateEditorImport} onPreferences={updatePreferences}/></>}
           {page==='profile'&&<Profile preferences={preferences} onChange={updatePreferences} storageError={storageError}/>}
           {page==='updates'&&<ToolUpdates/>}
           {page==='setup'&&<SetupWizard checks={checks} checking={checking} demo={demo} onScan={()=>void scanSetup()} onFinish={finishSetup} onUpdates={()=>nav('updates')}/>}
-          {page==='releases'&&<><div className="page-kicker"><ArrowDownToLine size={16}/> RELEASES</div><h1>What's new</h1><p className="page-intro">Local build notes for the XDev development preview.</p><div className="info-card release-card"><div className="release-heading"><div><span className="badge green">Development preview</span><h2>v0.1.2</h2><p>Midnight interface &amp; upstream updates</p></div><div className="release-date">22 DEC 2026</div></div><h3>Included in this build</h3><ul><li>First-run setup, prerequisite detection and verified xtool download staging.</li><li>Redesigned deep navy workspace with light-blue accents.</li><li>xtool GitHub release checks with manual and optional automatic refresh.</li><li>Local profile, editor preferences, and extension enables.</li><li>Quick file search and refresh.</li><li>Native desktop shell and local Monaco editor.</li><li>Project picker, file explorer and file editing.</li><li>Run and stop command controls with status output.</li><li>Setup, release notes and progress views.</li></ul><h3>Not yet validated</h3><ul><li>End-to-end desktop app deployment to a real iPhone.</li><li>Live screen preview, screenshots and touch control.</li><li>Wireless deployment and device discovery.</li></ul><p className="page-note">These notes describe the local source build, not a published release or a guarantee of installer availability.</p></div></>}
+          {page==='releases'&&<><div className="page-kicker"><ArrowDownToLine size={16}/> RELEASES</div><h1>What's new</h1><p className="page-intro">Local build notes for the XDev development preview.</p><div className="info-card release-card"><div className="release-heading"><div><span className="badge green">Development preview</span><h2>v0.2.0</h2><p>Editor interoperability</p></div><div className="release-date">22 DEC 2026</div></div><h3>Included in this build</h3><ul><li>Document formatting, VS Code settings and static VSIX snippet import.</li><li>First-run setup, prerequisite detection and verified xtool download staging.</li><li>Redesigned deep navy workspace with light-blue accents.</li><li>xtool GitHub release checks with manual and optional automatic refresh.</li><li>Local profile, editor preferences, and extension enables.</li><li>Quick file search and refresh.</li><li>Native desktop shell and local Monaco editor.</li><li>Project picker, file explorer and file editing.</li><li>Run and stop command controls with status output.</li><li>Setup, release notes and progress views.</li></ul><h3>Not yet validated</h3><ul><li>End-to-end desktop app deployment to a real iPhone.</li><li>Live screen preview, screenshots and touch control.</li><li>Wireless deployment and device discovery.</li></ul><p className="page-note">These notes describe the local source build, not a published release or a guarantee of installer availability.</p></div></>}
           {page==='progress'&&<><div className="page-kicker"><History size={16}/> DEVELOPMENT</div><h1>Build journal</h1><p className="page-intro">What is known, what has been built and what still needs the actual device.</p><div className="timeline"><div className="timeline-entry"><div className="timeline-dot verified"><Check size={14}/></div><div><span className="badge green">Owner-reported</span><h2>Phase 0 · Hello World</h2><p>The owner's Windows/WSL setup built, installed and launched a native Hello World app on the connected iPhone. The physical-device mirroring check is still open.</p></div></div><div className="timeline-entry"><div className="timeline-dot active"><Code2 size={15}/></div><div><span className="badge grey">Prototype</span><h2>Desktop workspace</h2><p>Open and edit a local xtool project, run a native command, view status and inspect setup. The owner still needs to test the installed desktop build.</p></div></div><div className="timeline-entry"><div className="timeline-dot"><Smartphone size={15}/></div><div><span className="badge amber">Pending hardware</span><h2>Live device preview</h2><p>Validate screen streaming and touch capability before adding a genuine interactive iPhone surface.</p></div></div><div className="timeline-entry"><div className="timeline-dot"><Wifi size={15}/></div><div><span className="badge amber">Research</span><h2>Wireless transport</h2><p>Establish a trusted network connection and verify installation independently of mirroring.</p></div></div></div><button className="button ghost" onClick={()=>nav('setup')}>View setup and manual checks<ArrowRight size={16}/></button></>}
         </article></div>}
       </main>

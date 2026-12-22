@@ -4,7 +4,7 @@ Native iOS development on Windows, powered by your existing Swift + xtool enviro
 **Early developer preview — not a finished replacement for an IDE.**
 
 ## Start here
-- [Download XDev 0.1.1 Windows x64 installer ZIP (older design, developer preview)](https://github.com/Lilqee29/Xdev/actions/runs/50942906134/artifacts/17498689974)
+- [Download XDev 0.1.2 Windows x64 installer ZIP (developer preview)](https://github.com/Lilqee29/Xdev/actions/runs/51030760123/artifacts/17536611318)
 - [Preview the new Midnight workspace and onboarding](docs/MIDNIGHT-UPDATE.md)
 - [Release notes and download status](RELEASES.md)
 - [Development log](docs/PROGRESS.md)
@@ -49,3 +49,6 @@ Open **Profile** to customize your local display alias and editor, **Extensions*
 
 ### Midnight workspace (0.1.2)
 A redesigned navy-and-ice-blue interface with a dedicated xtool **Updates** page. Upstream monitoring is read-only: it does not install release binaries, modify your WSL environment, or access authentication. See [the design and updater notes](docs/MIDNIGHT-UPDATE.md).
+
+### Editor interoperability (0.2.0 source)
+Format Swift via Swift 6+ in WSL, or JSON, JS, TS, HTML and CSS via Monaco. Import supported VS Code settings and snippet packs from the Extensions page; arbitrary extension execution is not supported. [Editor guide](docs/EDITOR-INTEROP.md).

@@ -63,3 +63,9 @@ Stop after three attempts at the same failure and add the redacted problem to `d
 - [ ] Follow the official manual activation instructions if required; rescan the relevant WSL distribution. Do not send Apple credentials, signing data or SDK archive to XDev.
 - [ ] Test Updates online/offline and check version against official release notes. Toggle monitoring; close the page to stop it. No software update should be installed by monitoring.
 - [ ] Finish setup and restart the app. Verify onboarding completion, profile and extension preferences persist.
+
+## 0.2.0 editor interoperability (native owner checks)
+- [ ] Import a JSONC settings file and snippet-only VSIX; verify settings and packs after restart. Confirm unsupported executable extensions are not installed.
+- [ ] Open a valid Swift file in the existing project using Swift 6+ in WSL. Format, undo and redo. Save, reopen and confirm exact formatted content.
+- [ ] Try an invalid Swift file or unavailable formatter. Ensure source is not overwritten; disable format-on-save to save unformatted code.
+- [ ] Format JSON/JS/TS/HTML/CSS, test custom tab size and format-on-save, then test on real hardware as described above.

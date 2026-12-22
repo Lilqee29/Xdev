@@ -2,6 +2,7 @@ mod workspace;
 mod xtool;
 mod upstream;
 mod setup_download;
+mod formatter;
 
 use serde::Serialize;
 use std::{path::PathBuf, process::Child, sync::{Arc, Mutex}, thread, time::Duration};
@@ -187,7 +188,7 @@ pub fn start() {
                 .build()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![choose_project, refresh_files, read_file, save_file, run, stop, setup_check, upstream::check_xtool_updates, setup_download::stage_xtool])
+        .invoke_handler(tauri::generate_handler![choose_project, refresh_files, read_file, save_file, run, stop, setup_check, upstream::check_xtool_updates, setup_download::stage_xtool, formatter::format_swift])
         .on_window_event(|window, event| {
             if window.label() == "main" && matches!(event, WindowEvent::Destroyed) {
                 let shared = window.state::<SharedState>();

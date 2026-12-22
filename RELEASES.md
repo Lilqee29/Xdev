@@ -56,3 +56,11 @@ No background installations or cloud account sign-in. [Design and updater notes]
 0.1.1 corrected build **succeeded**, including Rust tests and NSIS packaging. [Download the verified 0.1.1 Windows installer ZIP](https://github.com/Lilqee29/Xdev/actions/runs/50942906134/artifacts/17498689974) (4,721,678 bytes, unsigned preview). This is the older design. 0.1.2 adds first-run onboarding, detects existing tools, skips working xtool, and stages a checksum-verified stable AppImage into your selected folder with live progress. The user still activates it in WSL and handles signing/SDK prerequisites manually.
 
 **0.1.2 Windows installer build:** [run 51030760123](https://github.com/Lilqee29/Xdev/actions/runs/51030760123). The frontend unit and browser tests passed locally. The Windows build has started; download the artifact from that run only after successful native tests and NSIS packaging. 0.1.1 remains the most recent verified installer until this succeeds.
+
+0.1.2 Windows build completed successfully: [verified installer ZIP](https://github.com/Lilqee29/Xdev/actions/runs/51030760123/artifacts/17536611318) (5,702,927 bytes, unsigned preview). SHA-256: `a76677750ec31df298acfcdea62911ffcf48c376e557d180aed7a85263987e18`.
+
+## 0.2.0 — Editor interoperability
+- Format Document, Shift+Alt+F and optional format on save; native Swift formatter uses existing WSL Swift 6+.
+- Import compatible VS Code JSONC settings, snippet JSON and static VSIX snippet contributions; manage imported packs without executing external extension code.
+- More supported source file types, persistent editor settings, no Electron.
+- [Documentation](docs/EDITOR-INTEROP.md) · [Windows build status](https://github.com/Lilqee29/Xdev/actions). The previous verified installer remains 0.1.2 until 0.2.0 CI succeeds.

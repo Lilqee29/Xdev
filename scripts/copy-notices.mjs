@@ -1,6 +1,6 @@
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-const packages = ['react','react-dom','monaco-editor','@monaco-editor/react','@monaco-editor/loader','@tauri-apps/api','lucide-react','scheduler'];
+const packages = ['react','react-dom','monaco-editor','@monaco-editor/react','@monaco-editor/loader','@tauri-apps/api','lucide-react','scheduler','jsonc-parser','fflate'];
 const out = [];
 for (const name of packages) {
   const dir = join('node_modules',name);

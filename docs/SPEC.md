@@ -34,3 +34,6 @@ Full Swift LSP, diagnostics and navigation, app process termination on iPhone, n
 - [ ] Real iPhone test, wireless deployment and screen control remain separate gates.
 - [x] First-run setup wizard and safe detection of existing prerequisites; native folder selection and checksum-verified xtool staging.
 - [ ] Native Windows first-run onboarding/download/skip flow verified with a clean and already configured WSL environment; explicit user activation of downloaded CLI and signing setup remain manual.
+
+## 0.2.0 compatibility expansion
+Editor document formatting and explicit user-file imports of supported VS Code settings and static snippets are implemented. The native runtime is not a VS Code extension host. See [EDITOR-INTEROP.md](EDITOR-INTEROP.md) for precise support and trust boundaries.
