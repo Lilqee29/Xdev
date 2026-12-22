@@ -24,6 +24,9 @@ jobs:
       - run: npm --prefix extension ci
       - run: npm --prefix extension run compile
       - run: npm --prefix extension test
+      - run: npm --prefix mcp ci
+      - run: npm --prefix mcp run compile
+      - run: npm --prefix mcp test
       - run: npm run build
       - run: cargo test --manifest-path src-tauri/Cargo.toml
       - run: npm run dist:win

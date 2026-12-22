@@ -127,3 +127,96 @@ export function sanitizeLogLine(line: string): string {
     .replace(/(token|password|secret|appleid|2fa)\s*[:=]\s*\S+/gi, '$1=[redacted]')
     .slice(0, 500);
 }
+
+export interface BuildDiagnostic {
+  file?: string;
+  line?: number;
+  column?: number;
+  severity: 'error' | 'warning';
+  message: string;
+  hint?: string;
+}
+
+/**
+ * Extract actionable Swift / xtool build diagnostics from sanitized build log lines.
+ */
+export function parseBuildDiagnostics(lines: string[]): BuildDiagnostic[] {
+  const diagnostics: BuildDiagnostic[] = [];
+  for (const raw of lines) {
+    if (diagnostics.length >= 50) break;
+    const line = sanitizeLogLine(raw);
+
+    const swiftMatch = line.match(/^(.+?):(\d+):(\d+):\s*(error|warning):\s*(.+)$/);
+    if (swiftMatch) {
+      const [, file, l, c, sev, msg] = swiftMatch;
+      diagnostics.push({
+        file: file?.trim(),
+        line: Number.parseInt(l ?? '1', 10),
+        column: Number.parseInt(c ?? '1', 10),
+        severity: sev === 'warning' ? 'warning' : 'error',
+        message: msg?.trim() ?? 'Build error.',
+        hint: sev === 'error' ? 'Run xdev_check_swift or inspect the referenced file and line.' : undefined,
+      });
+      continue;
+    }
+
+    const lower = line.toLowerCase();
+    if (lower.includes('no device') || lower.includes('unable to find a destination') || lower.includes('trust')) {
+      diagnostics.push({
+        severity: 'error',
+        message: line,
+        hint: 'No iPhone ready. Plug it in via USB, unlock it, enable Developer Mode, and tap Trust.',
+      });
+    } else if (lower.includes('code signing') || lower.includes('provisioning') || lower.includes('certificate')) {
+      diagnostics.push({
+        severity: 'error',
+        message: line,
+        hint: 'Signing failed. Verify your xtool signing configuration outside XDev.',
+      });
+    } else if (lower.startsWith('error:')) {
+      diagnostics.push({
+        severity: 'error',
+        message: line.slice('error:'.length).trim(),
+      });
+    }
+  }
+  return diagnostics;
+}
+
+export interface ConnectedDeviceSummary {
+  connectionType: string;
+  productType?: string;
+  productVersion?: string;
+}
+
+/**
+ * Parse `pymobiledevice3 usbmux list --no-color` JSON output into redacted device summaries.
+ * Never retains UDIDs, serial numbers, or device names.
+ */
+export function parseConnectedDevices(output: string): ConnectedDeviceSummary[] {
+  const trimmed = output.trim();
+  if (!trimmed) return [];
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (!Array.isArray(parsed)) return [];
+    const devices: ConnectedDeviceSummary[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object') continue;
+      const rec = item as Record<string, unknown>;
+      const connectionType =
+        typeof rec.ConnectionType === 'string'
+          ? rec.ConnectionType
+          : typeof rec.connection_type === 'string'
+            ? rec.connection_type
+            : 'Unknown';
+      const productType =
+        typeof rec.ProductType === 'string' ? rec.ProductType : undefined;
+      const productVersion =
+        typeof rec.ProductVersion === 'string' ? rec.ProductVersion : undefined;
+      devices.push({ connectionType, productType, productVersion });
+    }
+    return devices;
+  } catch {
+    return [];
+  }
+}
