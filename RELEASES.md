@@ -38,3 +38,5 @@ CI: success, 3 Rust tests, 5 JavaScript tests, browser demo smoke-tested separat
 - No account login, cloud synchronization or arbitrary VSIX loading. Existing installer above remains 0.1.0 until the new CI build succeeds.
 
 [Changes and test instructions](docs/PROFILE-UPDATE.md) · [Windows build runs](https://github.com/Lilqee29/Xdev/actions)
+
+Windows build for v0.1.1: [run 50942565908](https://github.com/Lilqee29/Xdev/actions/runs/50942565908). At the time this note was written, CI was in progress; the artifact will appear in the run only if Windows tests and NSIS packaging succeed.
