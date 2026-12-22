@@ -43,7 +43,7 @@ function Get-UsbipdDevices {
             }
         }
     }
-    return ,$devices
+    return $devices
 }
 
 function Select-Phone {
