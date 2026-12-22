@@ -32,6 +32,7 @@ import { loadImportState, saveImportState, type ImportState } from './editorImpo
 import { FileTree, FileIcon } from './FileTree';
 import { McpGuide } from './McpGuide';
 import { Marketplace } from './Marketplace';
+import { UserTerminal } from './UserTerminal';
 import { SettingsPage } from './SettingsPage';
 import { ResizeHandle } from './ResizeHandle';
 import { loadWorkspaceLayout, saveWorkspaceLayout, type ConnectionMode } from './workspaceLayout';
@@ -114,8 +115,8 @@ export default function App() {
   const setLogOpen=(value:boolean)=>setLayout(prev=>({...prev,outputOpen:value}));
   const setDeviceOpen=(value:boolean)=>setLayout(prev=>({...prev,deviceOpen:value}));
   const setConnection=(value:ConnectionMode)=>setLayout(prev=>({...prev,connection:value}));
-  const {status:wireless,refresh:refreshWireless}=useWirelessStatus(!isDesktop,page==='settings'||layout.connection==='wifi'||deviceOpen);
-  const [outputTab,setOutputTab]=useState<'logs'|'problems'|'references'|'scratch'>('problems');
+  const {status:wireless,refresh:refreshWireless}=useWirelessStatus(!isDesktop,true);
+  const [outputTab,setOutputTab]=useState<'logs'|'problems'|'references'|'scratch'|'terminal'>('problems');
   const [diskChanges,setDiskChanges]=useState<Record<string,DiskChange>>({});
   const [reviewPath,setReviewPath]=useState('');
   const syncEpoch=useRef(0);
@@ -369,10 +370,30 @@ export default function App() {
     finally{setCheckBusy(false);}
   };
   const selectProblem=(p:Problem)=>{const editor=editorRef.current;if(editor){editor.setPosition({lineNumber:p.line,column:p.column});editor.revealPositionInCenter({lineNumber:p.line,column:p.column});editor.focus();}};
+  const pendingWirelessRun=useRef<{cancelled:boolean}|null>(null);
   const runProject = async (buildOnly=false) => {
     if (virtual || !project || running || fileBusy || formatLock.current) return;
     if(Object.keys(diskChanges).length){setNotice('Review external file changes before building or running.');return;}
-    if(!buildOnly&&layout.connection==='wifi'&&wireless.phase!=='connected'){setPage('settings');setNotice('Connect and verify your wireless iPhone before running the project.');return;}
+    if(!buildOnly&&layout.connection==='wifi'){
+      // Recheck native authority at click time; do not rely on the renderer's last poll.
+      const pending={cancelled:false};pendingWirelessRun.current=pending;
+      setBusy(true);setNotice('Checking wireless connection…');
+      try{
+        let live=await refreshWireless();
+        const deadline=Date.now()+85000;
+        while(!pending.cancelled&&live?.phase==='connecting'&&Date.now()<deadline){
+          setNotice('Connecting to paired iPhone… Run will continue once developer services are verified.');
+          await new Promise(resolve=>setTimeout(resolve,750));
+          live=await refreshWireless();
+        }
+        if(pending.cancelled){setNotice('Pending Wi-Fi run cancelled. Connection may continue in Settings.');return;}
+        if(live?.phase!=='connected'){
+          const message=live?.message??'Wireless status unavailable. Check your Windows device tools.';
+          setNotice(message+' Open Settings → Devices & deployment to reconnect; existing pairing is kept.');
+          appendLog(message);setLogOpen(true);setOutputTab('logs');return;
+        }
+      }finally{pendingWirelessRun.current=null;setBusy(false);}
+    }
     if (!window.confirm((buildOnly?'Build without deploying to an iPhone?':layout.connection==='wifi'?'Build, sign and install this app over Wi-Fi?':'Run xtool for this local project over USB?')+' Swift package builds can execute code. Only run projects you trust.')) return;
     if (hasDirtyTabs && !await saveAllForBuild()) return;
     setPage('workspace'); setLogOpen(true);setOutputTab('logs'); setBusy(true); setNotice(''); setStatus('running');
@@ -384,6 +405,7 @@ export default function App() {
     finally {setBusy(false);}
   };
   const stop = async () => {
+    if(pendingWirelessRun.current){pendingWirelessRun.current.cancelled=true;setNotice('Cancelling pending Wi-Fi run…');return;}
     try {
       const result = await invoke<ActionResult>('stop');
       appendLog(result.message);
@@ -408,7 +430,7 @@ export default function App() {
 
   useEffect(() => {
     const handler = (e:KeyboardEvent) => {
-      if(createKind||searchOpen||reviewPath)return;
+      if(createKind||searchOpen||reviewPath||(e.target instanceof Element&&e.target.closest(".user-terminal")))return;
       if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();if(project)setSearchOpen(true);return;}
       if(e.key==='F12'&&engine.status==='ready'){e.preventDefault();void navigateSwift('definition');return;}
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='n'){e.preventDefault();if(!fileBusy&&!running){setCreateKind(e.shiftKey?'project':'scratch');}return;}
@@ -444,7 +466,7 @@ export default function App() {
       <div className="top-project"><Folder size={15}/><span>{project ? basename(project.root) : 'No project open'}</span></div>
       <div className="top-spacer"/>
       {demo && <span className="badge amber">Browser demo</span>}
-      <span className="version-badge">Preview 0.8.0</span>
+      <span className="version-badge">Preview 0.8.1</span>
       <button className="button ghost title-help" title="Profile and settings" aria-label="Profile and settings" onClick={()=>nav('settings')}><Settings2 size={17}/>{preferences.nickname && <span className="profile-short">{preferences.nickname}</span>}</button>
       <button className="button ghost title-help" aria-label="Setup help" title="Setup help" onClick={()=>nav('setup')}><CircleHelp size={17}/></button>
     </header>
@@ -502,13 +524,14 @@ export default function App() {
               <div className="panel-title"><span>Device preview</span><button className="icon-btn" aria-label="Hide device preview" onClick={()=>setDeviceOpen(false)}><X size={15}/></button></div>
               <div className="device-status"><span className="badge grey"><span className="dot"/>Not verified</span><span className="small muted">Physical iPhone</span></div>
               <div className="device-center"><div className="phone"><div className="phone-speaker"/><div className="phone-screen"><div className="phone-icon"><Smartphone size={31} strokeWidth={1.5}/></div><strong>Preview pending</strong><p>Screen streaming has not yet been validated.</p><div className="phone-home"/></div></div></div>
-              <div className="transport"><div className="transport-item"><Cable size={17}/><div><strong>USB</strong><small>Owner's xtool CLI test passed</small></div><Check size={16} className="green"/></div><div className="transport-item"><Wifi size={17}/><div><strong>Wi-Fi</strong><small>{wireless.phase==='connected'?'Developer services verified':'Connect in Settings'}</small></div><span className={'badge '+(wireless.phase==='connected'?'green':'grey')}>{wireless.phase==='connected'?'Connected':'Inactive'}</span></div></div>
+              <div className="transport"><div className="transport-item"><Cable size={17}/><div><strong>USB</strong><small>Owner's xtool CLI test passed</small></div><Check size={16} className="green"/></div><div className="transport-item"><Wifi size={17}/><div><strong>Wi-Fi</strong><small>{wireless.phase==='connected'?'Developer services verified':wireless.phase==='connecting'?'Verifying device…':wireless.phase==='failed'?'Connection needs attention':'Connect in Settings'}</small></div><span className={'badge '+(wireless.phase==='connected'?'green':'grey')}>{wireless.phase==='connected'?'Connected':wireless.phase==='connecting'?'Connecting':wireless.phase==='failed'?'Failed':'Inactive'}</span></div></div>
               <button className="button ghost setup-link" onClick={()=>nav('settings')}>Device settings<ArrowRight size={15}/></button>
             </aside></>}
           </div>
           {logOpen&&<ResizeHandle dimension="outputHeight" value={layout.outputHeight} onChange={value=>setLayout(prev=>({...prev,outputHeight:value}))} label="Resize output panel" controls="xdev-output"/>}
           <section id="xdev-output" aria-label="Build output" className={'output '+(!logOpen?'collapsed':'')} style={logOpen?{height:layout.outputHeight,flexBasis:layout.outputHeight}:undefined}>
-            <div className="output-head"><button aria-label="Problems" className={'output-tab '+(outputTab==='problems'?'chosen':'')} onClick={()=>{setOutputTab('problems');setLogOpen(true);}}><CircleAlert size={15}/> PROBLEMS <span className="count">{problemItems.length}</span></button><button className={'output-tab '+(outputTab==='logs'?'chosen':'')} onClick={()=>{setOutputTab('logs');setLogOpen(true);}} aria-expanded={logOpen}><Terminal size={15}/> OUTPUT <span className="count">{logs.length}</span></button><span className="output-lock" title="System-managed output; no interactive shell input"><LockKeyhole size={13}/> Read-only</span>{references.length>0&&<button className="output-tab" onClick={()=>{setOutputTab('references');setLogOpen(true);}}>REFERENCES</button>}{(scratchResult||scratchBusy)&&<button className="output-tab" onClick={()=>{setOutputTab('scratch');setLogOpen(true);}}>SCRIPT</button>}<span className="output-status"><span className={'dot '+(status==='failed'?'red':status==='completed'?'green':running?'amber':'')}/>{statusLabel(status)}</span><div className="toolbar-spacer"/>{!deviceOpen&&<button className="icon-btn" title="Show device preview" aria-label="Show device preview" onClick={()=>setDeviceOpen(true)}><Smartphone size={15}/></button>}<button className="text-button muted" onClick={()=>setLogs([])} disabled={logs.length===0}>Clear</button><button className="icon-btn" aria-label={logOpen?'Collapse output':'Expand output'} onClick={()=>setLogOpen(!logOpen)}>{logOpen?<ChevronDown size={15}/>:<ChevronRight size={15}/>}</button></div>
+            <div className="output-head"><button aria-label="Problems" className={'output-tab '+(outputTab==='problems'?'chosen':'')} onClick={()=>{setOutputTab('problems');setLogOpen(true);}}><CircleAlert size={15}/> PROBLEMS <span className="count">{problemItems.length}</span></button><button className={'output-tab '+(outputTab==='logs'?'chosen':'')} onClick={()=>{setOutputTab('logs');setLogOpen(true);}} aria-expanded={logOpen}><Terminal size={15}/> OUTPUT <span className="count">{logs.length}</span></button><button className={'output-tab '+(outputTab==='terminal'?'chosen':'')} onClick={()=>{setOutputTab('terminal');setLogOpen(true);}}><Terminal size={15}/> TERMINAL</button>{outputTab==='logs'&&<span className="output-lock" title="System-managed output; no interactive shell input"><LockKeyhole size={13}/> Read-only</span>}{references.length>0&&<button className="output-tab" onClick={()=>{setOutputTab('references');setLogOpen(true);}}>REFERENCES</button>}{(scratchResult||scratchBusy)&&<button className="output-tab" onClick={()=>{setOutputTab('scratch');setLogOpen(true);}}>SCRIPT</button>}<span className="output-status"><span className={'dot '+(status==='failed'?'red':status==='completed'?'green':running?'amber':'')}/>{statusLabel(status)}</span><div className="toolbar-spacer"/>{!deviceOpen&&<button className="icon-btn" title="Show device preview" aria-label="Show device preview" onClick={()=>setDeviceOpen(true)}><Smartphone size={15}/></button>}<button className="text-button muted" onClick={()=>setLogs([])} disabled={logs.length===0}>Clear</button><button className="icon-btn" aria-label={logOpen?'Collapse output':'Expand output'} onClick={()=>setLogOpen(!logOpen)}>{logOpen?<ChevronDown size={15}/>:<ChevronRight size={15}/>}</button></div>
+            <UserTerminal demo={demo} visible={logOpen&&outputTab==='terminal'}/>
             {logOpen&&outputTab==='references'&&<div className="problems-list" aria-label="Swift references">{references.length?references.map((r,i)=><button className="problem-row" key={i} onClick={()=>void jumpTo({path:r.path,line:r.range.start.line+1,column:r.range.start.character+1})}><CornerDownRight size={15}/><span>{r.path}</span><small>{r.range.start.line+1}:{r.range.start.character+1}</small></button>):<div className="problem-empty">No project-local references.</div>}</div>}
             {logOpen&&outputTab==='scratch'&&<div className="output-lines" aria-label="Scratch console"><div>{scratchBusy?'Executing trusted Swift script…':scratchResult?.message??'Run a Swift scratch script.'}</div><pre className="scratch-console">{scratchResult?.output??''}</pre></div>}
             {logOpen&&outputTab==='problems'&&<Problems items={problemItems} checked={checked} language={languageOf(current)} onSelect={selectProblem}/>}
@@ -522,7 +545,7 @@ export default function App() {
           {page==='profile'&&<Profile preferences={preferences} onChange={updatePreferences} storageError={storageError}/>}
           {page==='updates'&&<ToolUpdates/>}
           {page==='setup'&&<SetupWizard checks={checks} checking={checking} demo={demo} onScan={()=>void scanSetup()} onFinish={finishSetup} onUpdates={()=>nav('updates')} onConnections={()=>nav('settings')}/>}
-          {page==='releases'&&<><div className="page-kicker"><ArrowDownToLine size={16}/> RELEASES</div><h1>What's new</h1><p className="page-intro">Local build notes for the XDev development preview.</p><div className="info-card release-card"><div className="release-heading"><div><span className="badge grey">Development preview</span><h2>v0.8.0</h2><p>Wireless workflow, workspace controls &amp; settings</p></div><div className="release-date">22 DEC 2026</div></div><h3>Included in this source build</h3><ul><li>Central device, workspace, profile, editor and integration settings.</li><li>Managed wireless pairing, discovery, tunnel connection and a Wi-Fi run path using a signed IPA.</li><li>Adjustable explorer, device and output panel sizes; persistent layout and connection selection.</li><li>Protected system output with build and deployment status.</li><li>USB ownership controls, local device checks, connection monitoring and redacted reports.</li><li>File explorer, Open VSX marketplace, MCP setup guide and earlier editor features.</li></ul><h3>Manually validated by the owner</h3><p>On December 22, wireless pairing, TCP tunnel, developer information, signed IPA build and wireless installation succeeded on the real iPhone through the tool CLIs.</p><h3>Still requires hardware testing in XDev</h3><ul><li>New graphical wireless pairing, reconnect, deployment and failure recovery flow.</li><li>App launch, screen streaming and touch control.</li><li>Native clean-install and update path for this candidate.</li></ul><p className="page-note">These are local development preview notes, not a published release or a guarantee of installer availability.</p></div></>}
+          {page==='releases'&&<><div className="page-kicker"><ArrowDownToLine size={16}/> RELEASES</div><h1>What's new</h1><p className="page-intro">Local build notes for the XDev development preview.</p><div className="info-card release-card"><div className="release-heading"><div><span className="badge grey">Development preview</span><h2>v0.8.1</h2><p>Wireless continuity, interactive terminals &amp; Marketplace</p></div><div className="release-date">22 DEC 2026</div></div><h3>Included in this source build</h3><ul><li>Live wireless status across pages; Run waits for connection verification instead of repeatedly opening Settings.</li><li>User-operated PowerShell and WSL terminal sessions with a sidebar, while managed output remains protected.</li><li>Install buttons inspect compatible Open VSX snippet packages before confirmation.</li><li>Central device, workspace, profile, editor and integration settings.</li><li>Managed wireless pairing, discovery, tunnel connection and a Wi-Fi run path using a signed IPA.</li><li>Adjustable explorer, device and output panel sizes; persistent layout and connection selection.</li><li>Protected system output with build and deployment status.</li><li>USB ownership controls, local device checks, connection monitoring and redacted reports.</li><li>File explorer, Open VSX marketplace, MCP setup guide and earlier editor features.</li></ul><h3>Manually validated by the owner</h3><p>On December 22, wireless pairing, TCP tunnel, developer information, signed IPA build and wireless installation succeeded on the real iPhone through the tool CLIs.</p><h3>Still requires hardware testing in XDev</h3><ul><li>New graphical wireless pairing, reconnect, deployment and failure recovery flow.</li><li>App launch, screen streaming and touch control.</li><li>Native clean-install and update path for this candidate.</li></ul><p className="page-note">These are local development preview notes, not a published release or a guarantee of installer availability.</p></div></>}
           {page==='progress'&&<><div className="page-kicker"><History size={16}/> DEVELOPMENT</div><h1>Build journal</h1><p className="page-intro">What is known, what has been built and what still needs the actual device.</p><div className="timeline"><div className="timeline-entry"><div className="timeline-dot verified"><Check size={14}/></div><div><span className="badge green">Owner-reported</span><h2>Phase 0 · Hello World</h2><p>The owner's Windows/WSL setup built, installed and launched a native Hello World app on the connected iPhone. The physical-device mirroring check is still open.</p></div></div><div className="timeline-entry"><div className="timeline-dot active"><Code2 size={15}/></div><div><span className="badge grey">Prototype</span><h2>Desktop workspace</h2><p>Open and edit a local xtool project, run a native command, view status and inspect setup. The owner still needs to test the installed desktop build.</p></div></div><div className="timeline-entry"><div className="timeline-dot"><Smartphone size={15}/></div><div><span className="badge amber">Pending hardware</span><h2>Live device preview</h2><p>Validate screen streaming and touch capability before adding a genuine interactive iPhone surface.</p></div></div><div className="timeline-entry"><div className="timeline-dot"><Wifi size={15}/></div><div><span className="badge green">Owner-reported CLI pass</span><h2>Wireless transport</h2><p>Wireless pairing, tunnel, developer services, signed IPA and installation passed manually. The new managed UI and app launch still require device verification.</p></div></div></div><button className="button ghost" onClick={()=>nav('setup')}>View setup and manual checks<ArrowRight size={16}/></button></>}
         </article></div>}
       </main>
@@ -531,6 +554,6 @@ export default function App() {
     {searchOpen&&<WorkspaceSearch onClose={()=>setSearchOpen(false)} onSearch={searchProject} onSelect={hit=>{setSearchOpen(false);void jumpTo(hit);}}/>}
     {createKind&&<CreateDialog kind={createKind} initialName={createKind==='project'?'MyApp':createKind==='scratch'?'Scratch.swift':(selectedFolder?selectedFolder+'/':'')+(createKind==='folder'?'NewFolder':'NewFile.swift')} busy={fileBusy} onClose={()=>setCreateKind(null)} onCreate={name=>void createWorkspace(name)}/>}
     {quickOpen&&project&&<QuickOpen files={project.files} onClose={()=>setQuickOpen(false)} onSelect={path=>void openFile(path)}/>}
-    <footer className="footer"><div><GitBranch size={13}/><span>Local workspace</span></div><div><span className={'dot '+(running?'amber':status==='failed'?'red':'green')}/>{statusLabel(status)}</div><div className="footer-end">{current&&<><span>Ln {line.line}, Col {line.col}</span><span>{languageOf(current)}</span><span>UTF-8</span></>}<button className="mode-link" aria-label="Connection settings" title="Open device connection settings" onClick={()=>nav('settings')}>{layout.connection==='wifi'?<Wifi size={13}/>:<Cable size={13}/>} {layout.connection==='wifi'?(wireless.phase==='connected'?'Wi-Fi ready':'Wi-Fi selected'):'USB selected'}</button></div></footer>
+    <footer className="footer"><div><GitBranch size={13}/><span>Local workspace</span></div><div><span className={'dot '+(running?'amber':status==='failed'?'red':'green')}/>{statusLabel(status)}</div><div className="footer-end">{current&&<><span>Ln {line.line}, Col {line.col}</span><span>{languageOf(current)}</span><span>UTF-8</span></>}<button className="mode-link" aria-label="Connection settings" title="Open device connection settings" onClick={()=>nav('settings')}>{layout.connection==='wifi'?<Wifi size={13}/>:<Cable size={13}/>} {layout.connection==='wifi'?(wireless.phase==='connected'?'Wi-Fi ready':wireless.phase==='connecting'?'Wi-Fi connecting…':wireless.phase==='failed'?'Wi-Fi needs attention':'Wi-Fi selected'):'USB selected'}</button></div></footer>
   </div>;
 }

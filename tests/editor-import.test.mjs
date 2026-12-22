@@ -32,3 +32,5 @@ test('marketplace review rejects executable-only extension even with permitted m
  const expected={namespace:'demo',name:'swift-pack',version:'1.0.0',license:'MIT',checksum:'a'.repeat(64)};
  assert.throws(()=>importVsix(packBytes(m,{'extension/evil.js':'throw Error("never execute")'}),expected),/No supported snippet/);
 });
+
+test('language-scoped code-snippets contributions are supported',()=>{const p=importVsix(packBytes(manifest('./snippets/swift.code-snippets'),{'extension/snippets/swift.code-snippets':JSON.stringify({view:{prefix:'demoView',body:'Text(\"hello\")'}})}));assert.equal(p.snippets[0].label,'demoView');assert.equal(p.snippets[0].language,'swift');});

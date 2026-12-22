@@ -92,3 +92,7 @@ Nested folders, confirmed file deletion, language icons, Open VSX read-only sear
 Author: ChatGPT · 22 December 2026. Skips 0.7.0 by owner request. Includes the existing 0.6.1 work, central settings, persistent resizable panels, protected live progress, managed pairing/tunnel and signed wireless Run pipeline, USB share controls and pairing checks, optional isolated missing device CLI installation, and reviewed static Open VSX snippet installation. The owner had already completed the CLI wireless signed IPA installation on real hardware. New integrated GUI verification and installer availability are separate gates.
 
 [Technical notes and acceptance checklist](docs/XDEV-080.md) · [Real hardware baseline](docs/WIRELESS-BASELINE.md). No public release yet.
+
+## 0.8.1 development preview
+
+See [0.8.1 patch notes and Windows retest](docs/XDEV-081.md). No public release yet.

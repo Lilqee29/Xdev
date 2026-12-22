@@ -13,6 +13,7 @@ mod swift_tools;
 mod marketplace;
 mod wireless;
 mod windows_tools;
+mod user_terminal;
 
 use serde::Serialize;
 use std::{path::PathBuf, process::{Child, Command}, sync::{Arc, Mutex, mpsc}, thread, time::{Duration, Instant}};
@@ -438,6 +439,7 @@ pub fn start() {
         .plugin(tauri_plugin_dialog::init())
         .manage(SharedState::default())
         .manage(wireless::WirelessState::default())
+        .manage(user_terminal::TerminalState::default())
         .manage(language_server::LspState::default())
         .setup(|app| {
             tauri::WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?
@@ -452,7 +454,7 @@ pub fn start() {
                 .build()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![choose_project, create_project, create_file, create_folder, delete_file, refresh_folders, refresh_files, read_file, save_file, run, run_wireless, build_project, stop, setup_check, marketplace::marketplace_search, marketplace::marketplace_details, marketplace::marketplace_download, device_lab::device_report, device_lab::device_switch, device_lab::device_share, wireless::wireless_status, wireless::wireless_discover, wireless::wireless_pair, wireless::wireless_connect, wireless::wireless_disconnect, windows_tools::install_device_tools, windows_tools::device_tools_status, syntax_check::check_swift, language_server::lsp_start, language_server::lsp_send, language_server::lsp_poll, language_server::lsp_stop, scratch_run::run_swift_scratch, project_search::search_project, upstream::check_xtool_updates, setup_download::stage_xtool, formatter::format_swift])
+        .invoke_handler(tauri::generate_handler![choose_project, create_project, create_file, create_folder, delete_file, refresh_folders, refresh_files, read_file, save_file, run, run_wireless, build_project, stop, setup_check, marketplace::marketplace_search, marketplace::marketplace_details, marketplace::marketplace_download, device_lab::device_report, device_lab::device_switch, device_lab::device_share, wireless::wireless_status, wireless::wireless_discover, wireless::wireless_pair, wireless::wireless_connect, wireless::wireless_disconnect, windows_tools::install_device_tools, windows_tools::device_tools_status, user_terminal::terminal_new, user_terminal::terminal_list, user_terminal::terminal_read, user_terminal::terminal_write, user_terminal::terminal_resize, user_terminal::terminal_close, syntax_check::check_swift, language_server::lsp_start, language_server::lsp_send, language_server::lsp_poll, language_server::lsp_stop, scratch_run::run_swift_scratch, project_search::search_project, upstream::check_xtool_updates, setup_download::stage_xtool, formatter::format_swift])
         .on_window_event(|window, event| {
             if window.label() == "main" && matches!(event, WindowEvent::Destroyed) {
                 language_server::stop_all(&window.state::<language_server::LspState>());
@@ -460,6 +462,7 @@ pub fn start() {
                 if let Ok(mut session) = shared.0.lock() {
                     if let Some(job) = session.job.as_mut() { let _ = job.child.kill(); job.cancelled = true; }
                 };
+                user_terminal::shutdown(&window.state::<user_terminal::TerminalState>());
                 wireless::shutdown(&window.state::<wireless::WirelessState>());
             }
         })

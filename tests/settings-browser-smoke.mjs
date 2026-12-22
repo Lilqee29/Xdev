@@ -17,7 +17,7 @@ try{
    if(cmd==='wireless_pair'){phase='pairing';pin='123456';return {ok:true,message:'Mock pairing started'};}
    if(cmd==='wireless_disconnect'){phase='idle';pin=null;slot=null;transport=null;return {ok:true,message:'Mock disconnected'};}
    if(cmd==='wireless_discover')return {devices:[{slot:0,label:'iPhone 1'}],message:'Mock device found'};
-   if(cmd==='wireless_connect'){phase='connected';slot=args.slot;transport=args.transport;return {ok:true,message:'Mock service verified'};}
+   if(cmd==='wireless_connect'){phase='connecting';slot=args.slot;transport=args.transport;setTimeout(()=>{phase='connected';},3500);return {ok:true,message:'Mock connection started'};}
    if(cmd==='create_project')return {root:'C:/Mock/MyApp',files:['Package.swift','Sources/MyApp/ContentView.swift','xtool.yml']};
    if(cmd==='read_file')return 'import SwiftUI\n';
    if(cmd==='run_wireless')return {ok:true,message:'Mock wireless run started'};
@@ -42,7 +42,7 @@ try{
  await page.screenshot({path:'.tmp/settings080-layout.jpg',type:'jpeg',quality:90});
  await page.reload({waitUntil:'networkidle'});assert.equal(await page.getByRole('separator',{name:'Resize device panel'}).getAttribute('aria-valuenow'),'290');assert.equal(await page.getByRole('separator',{name:'Resize output panel'}).getAttribute('aria-valuenow'),'230');assert.equal(await page.getByLabel('Run connection').inputValue(),'wifi');
  // Mock state is process-local to this page; after a browser reload reconnect before Run.
- await page.getByRole('button',{name:'Connection settings'}).click();await page.getByRole('button',{name:'Discover',exact:true}).click();await page.getByRole('radio',{name:'iPhone 1'}).waitFor();await page.getByRole('button',{name:'Connect & verify'}).click();await page.getByText('Mock wireless connected',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Connection settings'}).click();await page.getByRole('button',{name:'Discover',exact:true}).click();await page.getByRole('radio',{name:'iPhone 1'}).waitFor();await page.getByRole('button',{name:'Connect & verify'}).click();await page.getByText('Mock wireless connecting',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Workspace',exact:true}).click();
  await page.getByRole('button',{name:'Create project',exact:true}).click();await page.getByRole('button',{name:'Choose location & create'}).click();await page.locator('.editor-tab').getByText('ContentView.swift',{exact:true}).waitFor();
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Run project'}).click();await page.getByText('Mock wireless run started').waitFor();

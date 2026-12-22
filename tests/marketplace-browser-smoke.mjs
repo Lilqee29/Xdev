@@ -39,11 +39,10 @@ try{
  await page.getByRole('button',{name:'Extensions',exact:true}).click();
  await page.getByRole('button',{name:'Search Open VSX',exact:true}).click();
  await page.getByRole('heading',{name:'Restricted demo'}).waitFor();
- await page.locator('.extension-card').filter({hasText:'Restricted demo'}).getByRole('button',{name:'Review package'}).click();
+ await page.locator('.extension-card').filter({hasText:'Restricted demo'}).getByRole('button',{name:'Install'}).click();
  await page.getByText('Automatic import requires a supported explicit permissive license.').waitFor();
- assert.equal(await page.getByRole('button',{name:'Download & inspect'}).count(),0);
- await page.locator('.extension-card').filter({hasText:'Demo Swift'}).getByRole('button',{name:'Review package'}).click();
- await page.getByRole('button',{name:'Download & inspect'}).click();
+ assert.equal(await page.getByRole('button',{name:'Retry download & inspect'}).count(),0);
+ await page.locator('.extension-card').filter({hasText:'Demo Swift'}).getByRole('button',{name:'Install'}).click();
  await page.getByRole('heading',{name:'1 supported snippets'}).waitFor();
  assert.equal(await page.locator('.migration-pack').count(),0,'Download alone must not install');
  await page.getByText('Inspect snippets before installing').click();

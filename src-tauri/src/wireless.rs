@@ -379,12 +379,13 @@ fn do_connect(state: WirelessState, cancel: Arc<AtomicBool>, id: String, transpo
         };
         let Some(target) = target else {
             stop_child(&mut child);
-            finish(&state, if cancel.load(Ordering::Relaxed) { "idle" } else { "failed" }, "No classic tunnel established. Ensure the device is paired, on Wi-Fi, and XDev has Administrator privileges.");
+            finish(&state, if cancel.load(Ordering::Relaxed) { "idle" } else { "failed" }, "No classic tunnel established. Check same Wi-Fi and run XDev as Administrator. Stop any previous manually opened tunnel before retrying; pairing is not automatically repeated.");
             return;
         };
         tunnel = Some(child);
         target
     };
+    set_phase(&state, "connecting", "Wireless transport selected. Verifying developer services on your iPhone…");
     let confirmed = !cancel.load(Ordering::Relaxed) && probe_target(&target);
     if cancel.load(Ordering::Relaxed) || !confirmed {
         if let Some(mut child) = tunnel { stop_child(&mut child); }
