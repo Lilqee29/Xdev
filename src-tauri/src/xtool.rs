@@ -59,6 +59,26 @@ fn wsl_command(target: Option<&WslTarget>, program: &str, args: &[&str], in_dire
     quiet(command)
 }
 
+// A fresh per-user install may not be on the inherited WSL PATH until login.
+// Preserve a PATH installation first; otherwise use only the documented local bin.
+fn local_xtool_path(home:&str)->Option<String>{
+    let home=home.trim();
+    if !home.starts_with('/')||home=="/"||home.len()>2048||home.chars().any(|c|c.is_control())||home.split('/').any(|p|matches!(p,"."|"..")){return None;}
+    Some(format!("{}/.local/bin/xtool",home.trim_end_matches('/')))
+}
+pub(crate) fn resolve_xtool(distro:Option<&str>)->String{
+    if !cfg!(windows){return "xtool".into();}
+    let target=distro.map(|d|WslTarget{distribution:Some(d.into()),directory:String::new()});
+    let direct=wsl_command(target.as_ref(),"which",&["xtool"],false);
+    if crate::device_lab::capture(direct,Duration::from_secs(3),4096).is_some_and(|s|!s.trim().is_empty()){return "xtool".into();}
+    let home=wsl_command(target.as_ref(),"printenv",&["HOME"],false);
+    if let Some(path)=crate::device_lab::capture(home,Duration::from_secs(3),4096).and_then(|s|local_xtool_path(&s)){
+        let test=wsl_command(target.as_ref(),"test",&["-x",&path],false);
+        if probe(test,Duration::from_secs(3)){return path;}
+    }
+    "xtool".into()
+}
+
 pub fn deployment_command(project: &Path) -> Result<Command, String> { project_command(project,false) }
 pub fn project_command(project: &Path, build_only:bool) -> Result<Command, String> {
     let args: &[&str]=if build_only {&["dev","build"]} else {&["dev"]};
@@ -74,7 +94,8 @@ pub fn signed_ipa_command(project: &Path) -> Result<Command, String> {
 fn project_with_args(project: &Path, args: &[&str]) -> Result<Command, String> {
     if cfg!(windows) {
         let target = wsl_target(project.to_str().ok_or("Unsupported project path.")?)?;
-        Ok(wsl_command(Some(&target), "xtool", args, true))
+        let program=resolve_xtool(target.distribution.as_deref());
+        Ok(wsl_command(Some(&target), &program, args, true))
     } else if cfg!(target_os = "linux") {
         let mut command = Command::new("xtool");
         command.args(args).current_dir(project);
@@ -87,7 +108,7 @@ fn project_with_args(project: &Path, args: &[&str]) -> Result<Command, String> {
 pub fn tool_probe(project: Option<&Path>, program: &str, args: &[&str]) -> bool {
     let command = if cfg!(windows) {
         let target = project.and_then(Path::to_str).and_then(|p| wsl_target(p).ok());
-        let resolved=if program=="swift"{crate::swift_tools::executable(target.as_ref().and_then(|t|t.distribution.as_deref()),program)}else{program.to_owned()};
+        let resolved=if program=="swift"{crate::swift_tools::executable(target.as_ref().and_then(|t|t.distribution.as_deref()),program)}else if program=="xtool"{resolve_xtool(target.as_ref().and_then(|t|t.distribution.as_deref()))}else{program.to_owned()};
         wsl_command(target.as_ref(), &resolved, args, false)
     } else {
         let mut cmd = Command::new(program);
@@ -183,3 +204,6 @@ mod tests {
         assert_eq!(args, ["--cd", r"C:\project & test", "--exec", "xtool", "dev"]);
     }
 }
+
+#[cfg(test)]
+#[test] fn local_xtool_path_is_bounded_and_absolute(){assert_eq!(local_xtool_path("/home/dev\n").as_deref(),Some("/home/dev/.local/bin/xtool"));for bad in ["relative","/","/home/../root","/home/dev\nother"]{assert!(local_xtool_path(bad).is_none());}}

@@ -76,8 +76,9 @@ pub(crate) async fn activate_xtool(state:State<'_,crate::SharedState>,confirmed:
             "ROOT"=>Ok(crate::outcome(false,"WSL is running as root. Use your normal Linux account; XDev does not install as root.")),
             "UNSAFE"=>Ok(crate::outcome(false,"The selected source or destination failed safety checks. No executable was installed.")),
             "INSTALLED"=>{
-                let ready=wsl_capture(Some(&pending.distro),&["xtool","--help"],PROBE_TIMEOUT,65536).is_some();
-                Ok(crate::outcome(ready,if ready{"xtool installed and its help command verified. Continue to SDK and signing setup."}else{"xtool installed in ~/.local/bin but the command is not yet available or functional. Restart WSL or follow the PATH and AppImage troubleshooting guide."}))
+                let program=crate::xtool::resolve_xtool(Some(&pending.distro));
+                let ready=wsl_capture(Some(&pending.distro),&[&program,"--help"],PROBE_TIMEOUT,65536).is_some();
+                Ok(crate::outcome(ready,if ready{"xtool installed and XDev verified its help command. Continue to SDK and signing setup. Your own shell may still need a PATH refresh."}else{"xtool installed in ~/.local/bin but the command is not yet available or functional. Restart WSL or follow the PATH and AppImage troubleshooting guide."}))
             },
             _=>Err("Unexpected activation result. Rescan before retrying.".into())
         }
@@ -398,9 +399,10 @@ pub(crate) async fn open_xtool_setup(state:State<'_,crate::SharedState>,confirme
     let project={let session=state.0.lock().map_err(crate::lock_error)?;if session.job.is_some(){return Err("Finish the active build before configuring signing.".into());}session.launch_path.clone()};
     tauri::async_runtime::spawn_blocking(move||{
         let distro=selected_distro(project.as_deref())?;
-        if wsl_capture(Some(&distro),&["xtool","--help"],PROBE_TIMEOUT,65536).is_none(){return Err("xtool is not available in the active WSL distribution. Activate it and rescan first.".into());}
+        let program=crate::xtool::resolve_xtool(Some(&distro));
+        if wsl_capture(Some(&distro),&[&program,"--help"],PROBE_TIMEOUT,65536).is_none(){return Err("xtool is not available in the active WSL distribution. Activate it and rescan first.".into());}
         let mut cmd=Command::new("wsl.exe");
-        cmd.args(["--distribution",&distro,"--exec","xtool","setup"]);
+        cmd.args(["--distribution",&distro,"--exec",&program,"setup"]);
         #[cfg(windows)] { use std::os::windows::process::CommandExt; cmd.creation_flags(0x00000010); }
         if SETUP_CONSOLE.compare_exchange(false,true,Ordering::AcqRel,Ordering::Acquire).is_err(){return Err("xtool setup is already open. Complete or close that console first.".into());}
         match cmd.spawn(){
