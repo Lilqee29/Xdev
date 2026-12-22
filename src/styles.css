@@ -195,3 +195,20 @@ button { appearance: none; }
 @media (max-width:850px) {.device-panel{flex-basis:185px}.explorer{width:165px;flex-basis:165px}.rail{width:58px;flex-basis:58px}.output{height:142px;flex-basis:142px}.device-status{flex-wrap:wrap}.phone{width:130px}.phone-screen p{font-size:10px}.device-center{min-height:185px}.toolbar .button{gap:4px}.breadcrumb strong{max-width:100px}}
 @media (max-width:700px) {.device-panel{display:none}.titlebar{gap:9px;padding:0 9px}.version-badge,.title-help{display:none!important}.explorer{flex-basis:145px}.rail{flex-basis:51px;width:51px}.rail-button{font-size:8px}.save-btn>span,.stop-btn>span{display:none}.run-btn{min-width:0}.toolbar .button{padding:5px 8px;gap:4px}.footer .footer-end>span:first-child,.footer .footer-end>span:nth-child(2){display:none}.card-grid{grid-template-columns:1fr}.scan-card{flex-wrap:wrap}.scan-card .button{margin-left:auto}.info-page h1{font-size:30px}.info-page{padding:32px 20px}.footer{gap:10px}}
 @media (prefers-reduced-motion:reduce) {*,*::before,*::after{animation-duration:0.01ms!important;transition:none!important}}
+
+/* Personal workspace and file switcher */
+.rail-group {overflow-y:auto;min-height:0;gap:4px;}
+.rail-bottom {margin-top:12px;flex-shrink:0;}
+.panel-actions {display:flex;align-items:center;gap:3px;}
+.profile-short {max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.quick-open {color:var(--text);background:var(--card);border:1px solid var(--line-light);border-radius:12px;padding:0;width:min(560px,90vw);max-height:70vh;box-shadow:0 20px 70px #0009;}
+.quick-open::backdrop {background:#080b10a8;}
+.quick-input {display:flex;align-items:center;gap:12px;padding:14px;color:var(--accent);border-bottom:1px solid var(--line);}
+.quick-input input {flex:1;min-width:0;background:transparent;border:0;color:var(--text);font-size:15px;outline:none;}
+.quick-results {max-height:43vh;overflow:auto;padding:6px;}
+.quick-results p {color:var(--muted);padding:10px;}
+.quick-file {background:transparent;color:var(--muted);border:0;border-radius:6px;display:flex;align-items:center;gap:10px;width:100%;padding:11px;text-align:left;overflow-wrap:anywhere;}
+.quick-file.active,.quick-file:hover {background:#263a3c;color:var(--text);}
+.quick-file svg {flex:none;color:var(--accent);}
+.quick-footer {padding:10px 15px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;}
+@media (max-width:720px){.profile-short{display:none}.toolbar button[aria-label='Quick open'] span{display:none}}

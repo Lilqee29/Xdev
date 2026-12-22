@@ -20,3 +20,10 @@ The owner has explicitly requested simultaneous standalone prototype and extensi
 
 ## Future scope — NOT delivered by this preview
 Full Swift LSP, diagnostics and navigation, app process termination on iPhone, network deployment transport, in-editor live preview, guided dependency installation, automated AI repair; Code-OSS fork and Expo support remain later decisions.
+
+## 0.1.1 — owner-requested extension and local profile update
+- [x] Local preferences and optional display alias (no external account auth or secrets).
+- [x] Bundled editor feature catalog and Swift snippet providers; enable/disable, search and filter.
+- [x] Quick file open and project refresh.
+- [ ] Verify native installer and persisted preferences on the owner's Windows PC; run physical deployment test.
+- [ ] Design external extension sandbox and account synchronization separately before implementation.

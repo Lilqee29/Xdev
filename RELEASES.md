@@ -29,3 +29,12 @@ Update: corrected Windows Rust compilation and unit tests passed. NSIS packaging
 4. Open XDev and run the setup check, choose the known Hello project, attach the trusted iPhone and test a change using the checklist.
 
 CI: success, 3 Rust tests, 5 JavaScript tests, browser demo smoke-tested separately. The artifact expires 2027-03-22. SHA-256 for the ZIP: `b3d8cd70c84e36efa0bbe39567611aeda1c0de5ed510245b2ef91b4b144ccfe8`.
+
+## 0.1.1 — Personal workspace (source update)
+
+- Six bundled editor extensions, including SwiftUI and Swift language snippets.
+- Local display profile and persistent editor preferences, including theme, font size, word wrap and minimap.
+- Quick Open (Ctrl+P) and explorer refresh.
+- No account login, cloud synchronization or arbitrary VSIX loading. Existing installer above remains 0.1.0 until the new CI build succeeds.
+
+[Changes and test instructions](docs/PROFILE-UPDATE.md) · [Windows build runs](https://github.com/Lilqee29/Xdev/actions)

@@ -42,3 +42,6 @@ The target is `src-tauri/target/release/bundle/nsis/`. GitHub Actions is configu
 - `docs/`: requirements, logs and manual testing.
 
 Built by Qoyum and ChatGPT collaborators. No Apple, VS Code or other product branding is used in the desktop UI.
+
+### Personal workspace (0.1.1)
+Open **Profile** to customize your local display alias and editor, **Extensions** to toggle bundled snippets and editor tools, and Ctrl+P to quickly switch files. See [the update notes](docs/PROFILE-UPDATE.md). Signing accounts are managed outside XDev; local preferences are not a cloud account or secure credential store.

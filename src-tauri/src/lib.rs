@@ -47,6 +47,17 @@ async fn choose_project(app: AppHandle, state: State<'_, SharedState>) -> Result
 }
 
 #[tauri::command]
+fn refresh_files(state: State<'_, SharedState>) -> Result<Vec<String>, String> {
+    let session = state.0.lock().map_err(lock_error)?;
+    let root = session.root.as_deref().ok_or("Open a project folder first.")?;
+    let path = session.launch_path.as_deref().ok_or("Choose the project again.")?;
+    if workspace::canonical_root(path)? != root {
+        return Err("Project folder changed. Open it again before refreshing.".into());
+    }
+    Ok(workspace::list_files(root))
+}
+
+#[tauri::command]
 fn read_file(state: State<'_, SharedState>, path: String) -> Result<String, String> {
     let session = state.0.lock().map_err(lock_error)?;
     workspace::read_text(session.root.as_deref().ok_or("Open a project folder first.")?, &path)
@@ -171,7 +182,7 @@ pub fn start() {
                 .build()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![choose_project, read_file, save_file, run, stop, setup_check])
+        .invoke_handler(tauri::generate_handler![choose_project, refresh_files, read_file, save_file, run, stop, setup_check])
         .on_window_event(|window, event| {
             if window.label() == "main" && matches!(event, WindowEvent::Destroyed) {
                 let shared = window.state::<SharedState>();

@@ -45,3 +45,12 @@ Native milestone: the corrected Windows runner completed `cargo test --manifest-
 Download: https://github.com/Lilqee29/Xdev/actions/runs/50937743740/artifacts/17496761804
 
 The artifact corresponds to source commit `a083c4dd888fa4b24ee60a75f84d7039c075a0fc` and is a ZIP containing the Windows x64 setup executable. This does not constitute a native GUI smoke test or an iPhone deployment test. Unsigned developer preview only. No publish-to-release write permissions have been granted. Automatic tasks finished here; see `TEST.md` for owner checks.
+
+## 0.1.1 — personal workspace expansion
+Author: ChatGPT (lead agent), with dedicated extension and profile agents — 2026-12-22.
+
+Owner requested extensions, account saving and more. We chose local profile persistence rather than authentication because the repository rules explicitly prohibit collecting Apple IDs, codes and tokens. Six bundled extensions implement actual Monaco behaviors and Swift snippets; no external extension runtime or marketplace was added. Profile preferences control editor theme, font size, minimap and word wrap. Added explicitly requested file switching conveniences: Ctrl+P Quick Open and refresh of the current native workspace. No additional dependencies. The release page now describes 0.1.1.
+
+Problems and fixes: an early production build preceded the profile agent's final default-extension change, so the final build is rerun from the coordinated source. Browser smoke test initially failed due to a stopped preview process; starting preview and test in one command recovered. First smoke test confirmed reload persistence, actual Monaco light theme/minimap, Swift completion, quick open, refresh, reset, no runtime exceptions and no external network requests. Reviewed the extension and profile screens and reset scroll position when entering a different page. Tests: 14 root JS tests and 3 VS Code extension tests passed. Windows compilation and installer remain pending CI for this version; physical device and native preferences restart still need owner verification. See PROFILE-UPDATE.md, PROFILE-AGENT.md and EXTENSIONS.md.
+
+Final synchronized frontend production build passed. Extended Chromium smoke test passed again, including default SwiftUI snippet pack, controls and saved preferences, actual Swift suggestion widget, reset, no page errors or external requests. Native 0.1.1 remains a separate Windows build/install check.
