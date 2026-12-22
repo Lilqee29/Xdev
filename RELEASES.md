@@ -16,3 +16,5 @@ The build-only workflow uploads an installer artifact on success. A public GitHu
 ## Build tracking
 - Attempt 1: native compilation type error; fixed in the next source commit.
 - [Attempt 2: Windows installer pipeline](https://github.com/Lilqee29/Xdev/actions/runs/50937743740) — check the live result and download its `xdev-windows-x64-installer` artifact if successful.
+
+Update: corrected Windows Rust compilation and unit tests passed. NSIS packaging is in progress on attempt 2. This does not yet verify installer creation or physical iPhone operation.
