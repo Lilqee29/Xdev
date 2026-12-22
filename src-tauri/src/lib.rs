@@ -10,6 +10,7 @@ mod scratch_run;
 mod project_search;
 mod device_lab;
 mod swift_tools;
+mod marketplace;
 
 use serde::Serialize;
 use std::{path::PathBuf, process::Child, sync::{Arc, Mutex}, thread, time::Duration};
@@ -27,7 +28,7 @@ struct Session {
 struct Job { child: Child, cancelled: bool, build_only: bool }
 
 #[derive(Serialize)]
-struct Project { root: String, files: Vec<String> }
+struct Project { root: String, files: Vec<String>, folders:Vec<String> }
 #[derive(Serialize)]
 struct Outcome { ok: bool, message: String }
 #[derive(Serialize)]
@@ -48,13 +49,14 @@ async fn choose_project(app: AppHandle, state: State<'_, SharedState>, lsp:State
     let path = selected.into_path().map_err(|_| "Select a local filesystem folder.")?;
     let root = workspace::canonical_root(&path)?;
     let files = workspace::list_files(&root);
+    let folders=workspace::list_folders(&root);
     let display = path.to_string_lossy().to_string();
     let mut session = state.0.lock().map_err(lock_error)?;
     if session.job.is_some() { return Err("Command started while choosing a folder; please try again after it completes.".into()); }
     language_server::stop_all(&lsp);
     session.root = Some(root);
     session.launch_path = Some(path);
-    Ok(Some(Project { root: display, files }))
+    Ok(Some(Project { root: display, files, folders }))
 }
 
 #[tauri::command]
@@ -71,9 +73,10 @@ async fn create_project(app:AppHandle,state:State<'_,SharedState>,lsp:State<'_,l
     let launch=parent.join(&name);
     let root=workspace::canonical_root(&path)?;
     let files=workspace::list_files(&root);
+    let folders=workspace::list_folders(&root);
     language_server::stop_all(&lsp);
     session.root=Some(root);session.launch_path=Some(launch.clone());
-    Ok(Some(Project{root:launch.to_string_lossy().to_string(),files}))
+    Ok(Some(Project{root:launch.to_string_lossy().to_string(),files,folders}))
 }
 #[tauri::command]
 fn create_file(state:State<'_,SharedState>,path:String)->Result<Vec<String>,String>{
@@ -86,6 +89,31 @@ fn create_file(state:State<'_,SharedState>,path:String)->Result<Vec<String>,Stri
     Ok(workspace::list_files(root))
 }
 
+#[tauri::command]
+fn refresh_folders(state:State<'_,SharedState>)->Result<Vec<String>,String>{
+    let session=state.0.lock().map_err(lock_error)?;
+    let root=session.root.as_deref().ok_or("Open a project first.")?;
+    if workspace::canonical_root(session.launch_path.as_deref().ok_or("Open a project again.")?)?!=root{return Err("Project directory changed.".into());}
+    Ok(workspace::list_folders(root))
+}
+#[tauri::command]
+fn create_folder(state:State<'_,SharedState>,path:String)->Result<Vec<String>,String>{
+    let session=state.0.lock().map_err(lock_error)?;
+    if session.job.is_some(){return Err("Finish the active command first.".into());}
+    let root=session.root.as_deref().ok_or("Open a project first.")?;
+    if workspace::canonical_root(session.launch_path.as_deref().ok_or("Open a project again.")?)?!=root{return Err("Project directory changed.".into());}
+    workspace::create_folder(root,&path)?;
+    Ok(workspace::list_folders(root))
+}
+#[tauri::command]
+fn delete_file(state:State<'_,SharedState>,path:String,expected:String)->Result<Vec<String>,String>{
+    let session=state.0.lock().map_err(lock_error)?;
+    if session.job.is_some(){return Err("Finish the active command first.".into());}
+    let root=session.root.as_deref().ok_or("Open a project first.")?;
+    if workspace::canonical_root(session.launch_path.as_deref().ok_or("Open a project again.")?)?!=root{return Err("Project directory changed.".into());}
+    workspace::delete_text(root,&path,&expected)?;
+    Ok(workspace::list_files(root))
+}
 #[tauri::command]
 fn refresh_files(state: State<'_, SharedState>) -> Result<Vec<String>, String> {
     let session = state.0.lock().map_err(lock_error)?;
@@ -233,7 +261,7 @@ pub fn start() {
                 .build()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![choose_project, create_project, create_file, refresh_files, read_file, save_file, run, build_project, stop, setup_check, device_lab::device_report, device_lab::device_switch, syntax_check::check_swift, language_server::lsp_start, language_server::lsp_send, language_server::lsp_poll, language_server::lsp_stop, scratch_run::run_swift_scratch, project_search::search_project, upstream::check_xtool_updates, setup_download::stage_xtool, formatter::format_swift])
+        .invoke_handler(tauri::generate_handler![choose_project, create_project, create_file, create_folder, delete_file, refresh_folders, refresh_files, read_file, save_file, run, build_project, stop, setup_check, marketplace::marketplace_search, device_lab::device_report, device_lab::device_switch, syntax_check::check_swift, language_server::lsp_start, language_server::lsp_send, language_server::lsp_poll, language_server::lsp_stop, scratch_run::run_swift_scratch, project_search::search_project, upstream::check_xtool_updates, setup_download::stage_xtool, formatter::format_swift])
         .on_window_event(|window, event| {
             if window.label() == "main" && matches!(event, WindowEvent::Destroyed) {
                 language_server::stop_all(&window.state::<language_server::LspState>());

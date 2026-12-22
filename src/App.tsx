@@ -6,7 +6,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import {
   Activity, ArrowDownToLine, ArrowRight, Cable, Check, ChevronDown, ChevronRight,
-  CircleAlert, CircleHelp, Code2, FileCode2, FileText, Folder, FolderOpen,
+  CircleAlert, CircleHelp, Code2, Folder, FolderOpen,
   GitBranch, History, Layers3, LoaderCircle, Menu, Play, Save, Search,
   Settings2, Smartphone, Square, Terminal, Wifi, X, Puzzle, UserRound, RefreshCw, CloudDownload, WandSparkles, FolderPlus, FilePlus2, ListChecks, Hammer, Columns2, CornerDownRight,
 } from 'lucide-react';
@@ -19,7 +19,7 @@ import { QuickOpen } from './QuickOpen';
 import { ToolUpdates } from './ToolUpdates';
 import { SetupWizard } from './SetupWizard';
 import { EditorMigration, useImportedSnippets } from './EditorMigration';
-import { CreateDialog, validFile, type CreateKind } from './WorkspaceCreate';
+import { CreateDialog, validFile, validFolder, type CreateKind } from './WorkspaceCreate';
 import { Problems, readProblems, type Problem } from './Problems';
 import { useSwiftEngine } from './useSwiftEngine';
 import { type Location } from './swiftProtocol';
@@ -29,8 +29,11 @@ import { ExternalChanges } from './ExternalChanges';
 import { compareDisk, resolveDisk, type DiskChange } from './workspaceSync';
 import { loadImportState, saveImportState, type ImportState } from './editorImport';
 
-type Page = 'workspace' | 'setup' | 'releases' | 'progress' | 'extensions' | 'profile' | 'updates';
-type Project = { root: string; files: string[] };
+import { FileTree, FileIcon } from './FileTree';
+import { McpGuide } from './McpGuide';
+import { Marketplace } from './Marketplace';
+type Page = 'mcp' | 'workspace' | 'setup' | 'releases' | 'progress' | 'extensions' | 'profile' | 'updates';
+type Project = { root: string; files: string[]; folders?: string[] };
 type CheckResult = { name: string; ok: boolean; detail: string };
 type ActionResult = { ok: boolean; message: string };
 type Log = { time: string; text: string };
@@ -41,7 +44,7 @@ const exampleFiles: Record<string,string> = {
   'xtool.yml': '# Example configuration — not a buildable project\n',
   'README.md': '# XDev editor demo\n\nOpen a local xtool project in the desktop app to build it.\n',
 };
-const labels: Record<Page, string> = { workspace: 'Workspace', setup: 'Setup', releases: 'Releases', progress: 'Progress', extensions:'Extensions', profile:'Profile', updates:'Updates' };
+const labels: Record<Page, string> = { mcp:'MCP', workspace: 'Workspace', setup: 'Setup', releases: 'Releases', progress: 'Progress', extensions:'Extensions', profile:'Profile', updates:'Updates' };
 const statusLabel = (status: string) => ({
   ready: 'Ready to build', running: 'Command running', completed: 'Command completed',
   failed: 'Command failed', cancelled: 'Command cancelled',
@@ -112,6 +115,8 @@ export default function App() {
   const [checked,setChecked]=useState(false);
   const [checkBusy,setCheckBusy]=useState(false);
   const [createKind,setCreateKind]=useState<CreateKind|null>(null);
+  const [selectedFolder,setSelectedFolder]=useState('');
+  const parentOf=(path:string)=>path.includes('/')?path.slice(0,path.lastIndexOf('/')):'';
   const [scratch,setScratch]=useState(false);
   const memoryFiles=useRef<Record<string,string>>({...exampleFiles});
  
@@ -128,8 +133,8 @@ export default function App() {
   const engine=useSwiftEngine({current,source,files:project?.files??[],virtual,editorRef,onProblems:setProblemItems});
   const hasDirtyTabs=dirty||tabs.some(p=>p!==current&&buffers.current.get(p)?.source!==buffers.current.get(p)?.saved);
   const remember=()=>{if(current)buffers.current.set(current,{source,saved});};
-  const clearTabs=()=>{syncEpoch.current++;setDiskChanges({});setReviewPath('');engine.reset();buffers.current.clear();setTabs([]);setSplitPath('');setReferences([]);setScratchResult(null);};
-  const setDocument=(path:string,b:Buffer)=>{checkSequence.current++;setChecked(false);setProblemItems([]);setCurrent(path);setSource(b.source);setSaved(b.saved);setLine({line:1,col:1});setTabs(prev=>prev.includes(path)?prev:[...prev,path]);const m=editorRef.current?.getModel();if(m){for(const owner of ['xdev-sourcekit','xdev-swift-parser','xdev-quick-check'])monaco.editor.setModelMarkers(m,owner,[]);}};
+  const clearTabs=()=>{setSelectedFolder('');syncEpoch.current++;setDiskChanges({});setReviewPath('');engine.reset();buffers.current.clear();setTabs([]);setSplitPath('');setReferences([]);setScratchResult(null);};
+  const setDocument=(path:string,b:Buffer)=>{setSelectedFolder(parentOf(path));checkSequence.current++;setChecked(false);setProblemItems([]);setCurrent(path);setSource(b.source);setSaved(b.saved);setLine({line:1,col:1});setTabs(prev=>prev.includes(path)?prev:[...prev,path]);const m=editorRef.current?.getModel();if(m){for(const owner of ['xdev-sourcekit','xdev-swift-parser','xdev-quick-check'])monaco.editor.setModelMarkers(m,owner,[]);}};
   const appendLog = useCallback((text:string) => setLogs(prev => [...prev.slice(-499), {time:new Date().toLocaleTimeString([], {hour12:false}), text}]), []);
 
   useEffect(() => {
@@ -202,7 +207,7 @@ export default function App() {
     const epoch=++syncEpoch.current;
     const scan=async()=>{if(pollBusy.current||document.hidden)return;pollBusy.current=true;try{await inspectDisk(current,saved,epoch);}finally{pollBusy.current=false;}};
     const timer=window.setInterval(()=>void scan(),5000);
-    const focus=()=>{void scan();void invoke<string[]>('refresh_files').then(files=>{if(epoch===syncEpoch.current&&Array.isArray(files))setProject(prev=>prev?.root===project.root?{...prev,files}:prev);}).catch(()=>{});};window.addEventListener('focus',focus);
+    const focus=()=>{void scan();void Promise.all([invoke<string[]>('refresh_files'),invoke<string[]>('refresh_folders')]).then(([files,folders])=>{if(epoch===syncEpoch.current&&Array.isArray(files)&&Array.isArray(folders))setProject(prev=>prev?.root===project.root?{...prev,files,folders}:prev);}).catch(()=>{});};window.addEventListener('focus',focus);
     return()=>{syncEpoch.current++;window.clearInterval(timer);window.removeEventListener('focus',focus);};
   },[project?.root,current,saved,virtual,fileBusy,formatting,running,reviewPath,page]);
   const reviewChange=async(path:string)=>{
@@ -223,7 +228,8 @@ export default function App() {
     setFileBusy(true);
     try {
       const files = virtual ? Object.keys(memoryFiles.current) : await invoke<string[]>('refresh_files');
-      setProject(prev=>prev ? {...prev, files} : prev);
+      const folders=virtual?project.folders??[]:await invoke<string[]>('refresh_folders');
+      setProject(prev=>prev ? {...prev, files,folders} : prev);
       if(!virtual){
         // Sequential reads preserve the current project scope and bound each IPC payload.
         const epoch=++syncEpoch.current;
@@ -269,15 +275,21 @@ export default function App() {
 
   const createWorkspace = async (name:string) => {
     if(!createKind||fileBusy||formatLock.current||running)return;
-    if(createKind!=='project'&&!validFile(name))return;
-    if(createKind!=='file'&&(hasDirtyTabs||scratch&&project)&&!window.confirm('Leave or replace the current unsaved workspace content?'))return;
+    if(createKind==='folder'?!validFolder(name):createKind!=='project'&&!validFile(name))return;
+    if(createKind!=='file'&&createKind!=='folder'&&(hasDirtyTabs||scratch&&project)&&!window.confirm('Leave or replace the current unsaved workspace content?'))return;
     setFileBusy(true);setNotice('');
     const kind=createKind;
     try{
-      if(kind==='file'){
+      if(kind==='folder'){
+        if(!project)return;
+        let folders=project.folders??[];
+        if(virtual){const parent=parentOf(name);if(parent&&!folders.includes(parent)&&!project.files.some(p=>p.startsWith(parent+'/')))throw Error('Parent folder does not exist.');if(folders.includes(name)||project.files.some(p=>p===name||p.startsWith(name+'/')))throw Error('Folder already exists.');folders=[...folders,name];}
+        else folders=await invoke<string[]>('create_folder',{path:name});
+        setProject({...project,folders});setSelectedFolder(name);
+      }else if(kind==='file'){
         if(!project)return;if(tabs.length>=30)throw Error('Close a tab before creating another (30 tab limit).');remember();
         let files:string[];
-        if(virtual){if(Object.hasOwn(memoryFiles.current,name))throw Error('File already exists.');if(name.includes('/')&&!Object.keys(memoryFiles.current).some(p=>p.startsWith(name.slice(0,name.lastIndexOf('/')+1))))throw Error('Parent folder does not exist.');memoryFiles.current[name]='';files=Object.keys(memoryFiles.current);}
+        if(virtual){if(Object.hasOwn(memoryFiles.current,name))throw Error('File already exists.');if(name.includes('/')&&!Object.keys(memoryFiles.current).some(p=>p.startsWith(name.slice(0,name.lastIndexOf('/')+1)))&&!(project.folders??[]).includes(parentOf(name)))throw Error('Parent folder does not exist.');memoryFiles.current[name]='';files=Object.keys(memoryFiles.current);}
         else files=await invoke<string[]>('create_file',{path:name});
         setProject({...project,files});setDocument(name,{source:'',saved:''});buffers.current.set(name,{source:'',saved:''});
       }else if(kind==='scratch'){
@@ -291,9 +303,28 @@ export default function App() {
         const text=demo?memoryFiles.current[first]:await invoke<string>('read_file',{path:first});
         clearTabs();setScratch(false);setProject(result);setDocument(first,{source:text,saved:text});buffers.current.set(first,{source:text,saved:text});setQuery('');setChecks(null);autoScanned.current=false;
       }
-      fileSeq.current++;checkSequence.current++;setChecked(false);setProblemItems([]);setCreateKind(null);setPage('workspace');setExplorerOpen(true);setNotice(kind==='scratch'?'Scratch file ready. Changes stay in memory.':demo?'Created in browser demo memory.':'Created successfully.');
+      if(kind!=='folder'){fileSeq.current++;checkSequence.current++;setChecked(false);setProblemItems([]);}setCreateKind(null);setPage('workspace');setExplorerOpen(true);setNotice(kind==='scratch'?'Scratch file ready. Changes stay in memory.':demo?'Created in browser demo memory.':'Created successfully.');
     }catch(error){setNotice('Could not create: '+String(error));setCreateKind(null);}
     finally{setFileBusy(false);}
+  };
+  const deleteProjectFile=async(path:string)=>{
+    if(!project||fileBusy||formatLock.current||running)return;
+    const b=path===current?{source,saved}:buffers.current.get(path);
+    if(b&&b.source!==b.saved){setNotice('Save or discard unsaved changes before deleting this file.');return;}
+    setFileBusy(true);
+    try{
+      const expected=b?.saved??(virtual?memoryFiles.current[path]:await invoke<string>('read_file',{path}));
+      if(typeof expected!=='string')throw Error('File is unavailable.');
+      if(!window.confirm('Permanently delete '+path+'? This cannot be undone.'))return;
+      let files:string[];
+      if(virtual){delete memoryFiles.current[path];files=Object.keys(memoryFiles.current);}
+      else files=await invoke<string[]>('delete_file',{path,expected});
+      ++syncEpoch.current;++fileSeq.current;
+      setProject({...project,files});buffers.current.delete(path);setTabs(prev=>prev.filter(p=>p!==path));removeDiskChange(path);engine.close(path);
+      if(reviewPath===path)setReviewPath('');if(splitPath===path)setSplitPath('');
+      if(current===path){setCurrent('');setSource('');setSaved('');setProblemItems([]);setSelectedFolder(parentOf(path));}
+      setNotice('Deleted '+path);
+    }catch(error){setNotice('Could not delete: '+String(error));}finally{setFileBusy(false);}
   };
   const navigateSwift=async(method:'definition'|'references')=>{try{const result=await engine.navigate(method);if(method==='definition'&&result.length===1){const r=result[0];await jumpTo({path:r.path,line:r.range.start.line+1,column:r.range.start.character+1});}else{setReferences(result);setOutputTab('references');setLogOpen(true);if(!result.length)setNotice('No matching location inside the open project.');}}catch{setNotice('Language server navigation unavailable.');}};
   const searchProject=async(query:string)=>{remember();const local=new Map(buffers.current);if(virtual){for(const [path,text] of Object.entries(memoryFiles.current))if(!local.has(path))local.set(path,{source:text,saved:text});const hits=searchBuffers(local,query);return {hits,limited:hits.length>=200};}const r=await invoke<{hits:SearchHit[];limited:boolean}>('search_project',{query});const unsaved=new Map([...local].filter(([,b])=>b.source!==b.saved));const hits=[...searchBuffers(unsaved,query),...r.hits.filter(h=>!unsaved.has(h.path))];return {hits:hits.slice(0,200),limited:r.limited||hits.length>=200};};
@@ -392,7 +423,6 @@ export default function App() {
     });
   };
 
-  const visibleFiles = project?.files.filter(file=>file.toLowerCase().includes(query.toLowerCase())) ?? [];
   const nav = (next:Page) => { setPage(next); setNotice(''); };
 
   return <div className="app-shell">
@@ -402,27 +432,26 @@ export default function App() {
       <div className="top-project"><Folder size={15}/><span>{project ? basename(project.root) : 'No project open'}</span></div>
       <div className="top-spacer"/>
       {demo && <span className="badge amber">Browser demo</span>}
-      <span className="version-badge">Preview 0.6.0</span>
+      <span className="version-badge">Preview 0.6.1</span>
       <button className="button ghost title-help" title="Profile and settings" aria-label="Profile and settings" onClick={()=>nav('profile')}><UserRound size={17}/>{preferences.nickname && <span className="profile-short">{preferences.nickname}</span>}</button>
       <button className="button ghost title-help" aria-label="Setup help" title="Setup help" onClick={()=>nav('setup')}><CircleHelp size={17}/></button>
     </header>
     <div className="main-shell">
       <nav className="rail" aria-label="Main navigation">
         <div className="rail-group">
-          {([['workspace',Layers3],['extensions',Puzzle],['profile',UserRound],['setup',Settings2],['updates',CloudDownload],['releases',ArrowDownToLine],['progress',History]] as const).map(([name,Icon])=>
+          {([['workspace',Layers3],['extensions',Puzzle],['mcp',Code2],['profile',UserRound],['setup',Settings2],['updates',CloudDownload],['releases',ArrowDownToLine],['progress',History]] as const).map(([name,Icon])=>
             <button key={name} title={labels[name]} aria-label={labels[name]} aria-current={page===name?'page':undefined} className={'rail-button '+(page===name?'active':'')} onClick={()=>nav(name)}><Icon size={20} strokeWidth={1.7}/><span>{labels[name]}</span></button>)}
         </div>
         <div className="rail-bottom"><span className="rail-dot"/><span>LOCAL</span></div>
       </nav>
       {page==='workspace' && explorerOpen && <aside className="explorer">
-        <div className="panel-title"><span>Explorer</span><div className="panel-actions"><button className="icon-btn" title="New file" aria-label="New file" disabled={!project||fileBusy||running} onClick={()=>setCreateKind('file')}><FilePlus2 size={16}/></button><button className="icon-btn" title="Refresh files" aria-label="Refresh files" disabled={!project||fileBusy} onClick={()=>void refreshFiles()}><RefreshCw size={15}/></button><button className="icon-btn" title="Hide explorer" aria-label="Hide explorer" onClick={()=>setExplorerOpen(false)}><X size={15}/></button></div></div>
+        <div className="panel-title"><span>Explorer</span><div className="panel-actions"><button className="icon-btn" title="New file" aria-label="New file" disabled={!project||fileBusy||running} onClick={()=>setCreateKind('file')}><FilePlus2 size={16}/></button><button className="icon-btn" title="New folder" aria-label="New folder" disabled={!project||fileBusy||running} onClick={()=>setCreateKind('folder')}><FolderPlus size={16}/></button><button className="icon-btn" title="Refresh files" aria-label="Refresh files" disabled={!project||fileBusy} onClick={()=>void refreshFiles()}><RefreshCw size={15}/></button><button className="icon-btn" title="Hide explorer" aria-label="Hide explorer" onClick={()=>setExplorerOpen(false)}><X size={15}/></button></div></div>
         <button className="button folder-button" disabled={fileBusy || running} onClick={()=>void chooseProject()}><FolderOpen size={16}/> {demo?'Open demo files':'Open folder'}</button>
         <button className="button ghost project-create-button" disabled={fileBusy||running} onClick={()=>setCreateKind('project')}><FolderPlus size={16}/> New project</button><button className="button ghost project-create-button" disabled={fileBusy||running} onClick={()=>setCreateKind('scratch')}><Code2 size={16}/> Scratch file</button>
         <label className="searchbox"><Search size={14}/><input aria-label="Filter project files" placeholder="Filter files" value={query} onChange={e=>setQuery(e.target.value)}/></label>
         <div className="project-tree">
-          <div className="tree-root"><ChevronDown size={14}/><Folder size={15}/><strong>{project?basename(project.root):'Project'}</strong></div>
-          {project ? <div className="files">{visibleFiles.map(path=><button key={path} className={'file-item '+(current===path?'selected':'')} title={path} disabled={fileBusy} onClick={()=>void openFile(path)}>{path.endsWith('.swift')?<FileCode2 size={16} className="swift"/>:<FileText size={15}/>}<span><strong>{basename(path)}</strong><small>{path.includes('/')?path.slice(0,path.lastIndexOf('/')):''}</small></span>{current===path&&dirty&&<i className="dirty-dot"/>}</button>)}
-              {visibleFiles.length===0&&<p className="muted small">No matching files.</p>}</div>:
+          <button className="tree-row tree-root" onClick={()=>setSelectedFolder('')} title="Select project root"><ChevronDown size={14}/><Folder size={15}/><strong>{project?basename(project.root):'Project'}</strong></button>
+          {project ? <FileTree key={project.root} files={project.files} folders={project.folders??[]} query={query} current={current} selectedFolder={selectedFolder} dirty={dirty} disabled={fileBusy||running} onOpen={p=>void openFile(p)} onFolder={setSelectedFolder} onDelete={p=>void deleteProjectFile(p)}/>:
               <div className="tree-empty">Open your xtool project to browse and edit its files.</div>}
         </div>
         <div className="swift-engine"><div className="engine-label"><span className={'dot '+(engine.status==='ready'?'green':engine.status==='error'?'red':engine.status==='connecting'?'amber':'')}/><span>Swift intelligence</span></div><button className="button ghost" title={engine.message} disabled={!project||virtual||engine.status==='connecting'} onClick={()=>void engine.toggle()}>{engine.status==='ready'?'Disconnect SourceKit':engine.status==='connecting'?'Connecting…':'Connect SourceKit'}</button>{engine.status==='ready'&&<div className="engine-actions"><button className="button ghost" disabled={!current.endsWith('.swift')} onClick={()=>void navigateSwift('definition')}>Definition</button><button className="button ghost" disabled={!current.endsWith('.swift')} onClick={()=>void navigateSwift('references')}>References</button></div>}{engine.status==='error'&&<small>{engine.message}</small>}</div><div className="explorer-foot"><Code2 size={15}/> Swift Package workspace</div>
@@ -448,7 +477,7 @@ export default function App() {
           <div className="workspace-body">
             <section className="editor-region" aria-label="Code editor">
               {Object.keys(diskChanges).length>0&&<div className="external-strip"><CircleAlert size={16}/><span>{Object.keys(diskChanges).length} external file change{Object.keys(diskChanges).length===1?'':'s'} · editor content preserved</span><button className="button ghost" disabled={fileBusy} onClick={()=>void reviewChange(Object.hasOwn(diskChanges,current)?current:Object.keys(diskChanges)[0])}>Review changes</button></div>}
-              {current?<><div className="editor-tabs"><div className="tab-scroll" role="tablist" aria-label="Open files">{tabs.map(path=><div key={path} className={'editor-file-tab '+(path===current?'active editor-tab':'')}><button role="tab" aria-selected={path===current} onClick={()=>void openFile(path)}><FileCode2 size={14} className={path.endsWith('.swift')?'swift':''}/><span>{basename(path)}</span>{diskChanges[path]&&<span className="external-mark" title="Changed outside XDev">!</span>}{(path===current?dirty:buffers.current.get(path)?.source!==buffers.current.get(path)?.saved)&&<i className="dirty-dot"/>}</button><button className="icon-btn tab-close" aria-label={'Close '+basename(path)} onClick={()=>void closeTab(path)}><X size={13}/></button></div>)}</div><button className="icon-btn" title="Split reference view" aria-label="Split reference view" disabled={tabs.length<2&&!splitPath} onClick={()=>setSplitPath(splitPath?'':tabs.find(p=>p!==current)??'')}><Columns2 size={16}/></button><span className="tab-lang">{languageOf(current)}</span></div>
+              {current?<><div className="editor-tabs"><div className="tab-scroll" role="tablist" aria-label="Open files">{tabs.map(path=><div key={path} className={'editor-file-tab '+(path===current?'active editor-tab':'')}><button role="tab" aria-selected={path===current} onClick={()=>void openFile(path)}><FileIcon path={path} size={14}/><span>{basename(path)}</span>{diskChanges[path]&&<span className="external-mark" title="Changed outside XDev">!</span>}{(path===current?dirty:buffers.current.get(path)?.source!==buffers.current.get(path)?.saved)&&<i className="dirty-dot"/>}</button><button className="icon-btn tab-close" aria-label={'Close '+basename(path)} onClick={()=>void closeTab(path)}><X size={13}/></button></div>)}</div><button className="icon-btn" title="Split reference view" aria-label="Split reference view" disabled={tabs.length<2&&!splitPath} onClick={()=>setSplitPath(splitPath?'':tabs.find(p=>p!==current)??'')}><Columns2 size={16}/></button><span className="tab-lang">{languageOf(current)}</span></div>
                 {virtual&&<div className="demo-strip">{scratch?'Scratch workspace · in-memory files only.':'Browser demo · file changes are temporary; native build actions are disabled.'}</div>}
                 <div className="editor-split-area"><div className="editor-wrap"><Editor language={languageOf(current)} value={source} onValidate={()=>{const m=editorRef.current?.getModel();if(m)setProblemItems(readProblems(m));}} onChange={value=>{setSource(value??'');setChecked(false);checkSequence.current++;const m=editorRef.current?.getModel();if(m){monaco.editor.setModelMarkers(m,'xdev-swift-parser',[]);monaco.editor.setModelMarkers(m,'xdev-quick-check',[]);monaco.editor.setModelMarkers(m,'xdev-sourcekit',[]);setProblemItems(readProblems(m));}}} beforeMount={editorTheme} onMount={mount} theme={preferences.theme} options={{automaticLayout:true, fontSize:preferences.fontSize, fontFamily:'Cascadia Code, Consolas, monospace', fontLigatures:true, minimap:{enabled:preferences.minimap}, scrollbar:{verticalScrollbarSize:9,horizontalScrollbarSize:9}, smoothScrolling:true, padding:{top:16,bottom:16}, scrollBeyondLastLine:false, renderLineHighlight:'gutter', readOnly:fileBusy, tabSize:editorImport.options.tabSize,insertSpaces:editorImport.options.insertSpaces,detectIndentation:false,lineNumbers:editorImport.options.lineNumbers,autoClosingBrackets:editorImport.options.autoClosingBrackets, wordWrap:preferences.wordWrap?'on':'off',...extensionEditorOptions(preferences.enabledExtensions)}} loading={<div className="editor-loading"><LoaderCircle className="spin"/>Loading editor…</div>}/></div>{splitPath&&<aside className="split-reference"><div className="split-head"><span>Reference · {basename(splitPath)}</span><button className="icon-btn" aria-label="Collapse split" onClick={()=>setSplitPath('')}><X size={15}/></button></div><div className="split-code"><Editor language={languageOf(splitPath)} value={splitPath===current?source:buffers.current.get(splitPath)?.source??''} theme={preferences.theme} options={{readOnly:true,domReadOnly:true,automaticLayout:true,minimap:{enabled:false},fontSize:preferences.fontSize,scrollBeyondLastLine:false,wordWrap:'on'}}/></div></aside>}</div>
               </>:<div className="empty-editor">
@@ -474,18 +503,19 @@ export default function App() {
           </section>
         </>:<div className="page-scroll" key={page}><article className="info-page">
           {page==='extensions'&&storageError&&<p role="alert" className="page-note">{storageError}</p>}
-          {page==='extensions'&&<><Extensions enabled={preferences.enabledExtensions} onChange={ids=>updatePreferences({...preferences,enabledExtensions:ids})}/><EditorMigration state={editorImport} preferences={preferences} onChange={updateEditorImport} onPreferences={updatePreferences}/></>}
+          {page==='mcp'&&<McpGuide/>}
+          {page==='extensions'&&<><Marketplace demo={demo}/><Extensions enabled={preferences.enabledExtensions} onChange={ids=>updatePreferences({...preferences,enabledExtensions:ids})}/><EditorMigration state={editorImport} preferences={preferences} onChange={updateEditorImport} onPreferences={updatePreferences}/></>}
           {page==='profile'&&<Profile preferences={preferences} onChange={updatePreferences} storageError={storageError}/>}
           {page==='updates'&&<ToolUpdates/>}
           {page==='setup'&&<SetupWizard checks={checks} checking={checking} demo={demo} onScan={()=>void scanSetup()} onFinish={finishSetup} onUpdates={()=>nav('updates')}/>}
-          {page==='releases'&&<><div className="page-kicker"><ArrowDownToLine size={16}/> RELEASES</div><h1>What's new</h1><p className="page-intro">Local build notes for the XDev development preview.</p><div className="info-card release-card"><div className="release-heading"><div><span className="badge green">Development preview</span><h2>v0.6.0</h2><p>Device connection & reliability</p></div><div className="release-date">22 DEC 2026</div></div><h3>Included in this build</h3><ul><li>USB ownership controls, separate Windows and WSL checks, opt-in connection monitoring and redacted reports.</li><li>Noninteractive Swift toolchain fallback and native scratch formatting.</li><li>External file change detection, side-by-side Monaco diff review, and guarded saves.</li><li>Opt-in SourceKit-LSP, tabs, reference split, project search and trusted Swift scratch execution.</li><li>Original near-black editor, new project/file creation, scratch workspace, Problems panel, code checking and build-only action.</li><li>Document formatting, VS Code settings and static VSIX snippet import.</li><li>First-run setup, prerequisite detection and verified xtool download staging.</li><li>Redesigned deep navy workspace with light-blue accents.</li><li>xtool GitHub release checks with manual and optional automatic refresh.</li><li>Local profile, editor preferences, and extension enables.</li><li>Quick file search and refresh.</li><li>Native desktop shell and local Monaco editor.</li><li>Project picker, file explorer and file editing.</li><li>Run and stop command controls with status output.</li><li>Setup, release notes and progress views.</li></ul><h3>Not yet validated</h3><ul><li>End-to-end desktop app deployment to a real iPhone.</li><li>Live screen preview, screenshots and touch control.</li><li>Wireless deployment and device discovery.</li></ul><p className="page-note">These notes describe the local source build, not a published release or a guarantee of installer availability.</p></div></>}
+          {page==='releases'&&<><div className="page-kicker"><ArrowDownToLine size={16}/> RELEASES</div><h1>What's new</h1><p className="page-intro">Local build notes for the XDev development preview.</p><div className="info-card release-card"><div className="release-heading"><div><span className="badge green">Development preview</span><h2>v0.6.1</h2><p>Workspace, marketplace & MCP guide</p></div><div className="release-date">22 DEC 2026</div></div><h3>Included in this build</h3><ul><li>Nested file explorer, empty folders, confirmed file deletion and language icons.</li><li>Open VSX marketplace search and MCP quick setup guide with copyable prompts.</li><li>USB ownership controls, separate Windows and WSL checks, opt-in connection monitoring and redacted reports.</li><li>Noninteractive Swift toolchain fallback and native scratch formatting.</li><li>External file change detection, side-by-side Monaco diff review, and guarded saves.</li><li>Opt-in SourceKit-LSP, tabs, reference split, project search and trusted Swift scratch execution.</li><li>Original near-black editor, new project/file creation, scratch workspace, Problems panel, code checking and build-only action.</li><li>Document formatting, VS Code settings and static VSIX snippet import.</li><li>First-run setup, prerequisite detection and verified xtool download staging.</li><li>Redesigned deep navy workspace with light-blue accents.</li><li>xtool GitHub release checks with manual and optional automatic refresh.</li><li>Local profile, editor preferences, and extension enables.</li><li>Quick file search and refresh.</li><li>Native desktop shell and local Monaco editor.</li><li>Project picker, file explorer and file editing.</li><li>Run and stop command controls with status output.</li><li>Setup, release notes and progress views.</li></ul><h3>Not yet validated</h3><ul><li>End-to-end desktop app deployment to a real iPhone.</li><li>Live screen preview, screenshots and touch control.</li><li>Wireless deployment and device discovery.</li></ul><p className="page-note">These notes describe the local source build, not a published release or a guarantee of installer availability.</p></div></>}
           {page==='progress'&&<><div className="page-kicker"><History size={16}/> DEVELOPMENT</div><h1>Build journal</h1><p className="page-intro">What is known, what has been built and what still needs the actual device.</p><div className="timeline"><div className="timeline-entry"><div className="timeline-dot verified"><Check size={14}/></div><div><span className="badge green">Owner-reported</span><h2>Phase 0 · Hello World</h2><p>The owner's Windows/WSL setup built, installed and launched a native Hello World app on the connected iPhone. The physical-device mirroring check is still open.</p></div></div><div className="timeline-entry"><div className="timeline-dot active"><Code2 size={15}/></div><div><span className="badge grey">Prototype</span><h2>Desktop workspace</h2><p>Open and edit a local xtool project, run a native command, view status and inspect setup. The owner still needs to test the installed desktop build.</p></div></div><div className="timeline-entry"><div className="timeline-dot"><Smartphone size={15}/></div><div><span className="badge amber">Pending hardware</span><h2>Live device preview</h2><p>Validate screen streaming and touch capability before adding a genuine interactive iPhone surface.</p></div></div><div className="timeline-entry"><div className="timeline-dot"><Wifi size={15}/></div><div><span className="badge amber">Research</span><h2>Wireless transport</h2><p>Establish a trusted network connection and verify installation independently of mirroring.</p></div></div></div><button className="button ghost" onClick={()=>nav('setup')}>View setup and manual checks<ArrowRight size={16}/></button></>}
         </article></div>}
       </main>
     </div>
     {reviewPath&&diskChanges[reviewPath]&&<ExternalChanges change={diskChanges[reviewPath]} source={source} theme={preferences.theme} onClose={()=>setReviewPath('')} onResolve={applyDiskChoice}/>}
     {searchOpen&&<WorkspaceSearch onClose={()=>setSearchOpen(false)} onSearch={searchProject} onSelect={hit=>{setSearchOpen(false);void jumpTo(hit);}}/>}
-    {createKind&&<CreateDialog kind={createKind} initialName={createKind==='project'?'MyApp':createKind==='scratch'?'Scratch.swift':current.includes('/')?current.slice(0,current.lastIndexOf('/')+1)+'NewFile.swift':'NewFile.swift'} busy={fileBusy} onClose={()=>setCreateKind(null)} onCreate={name=>void createWorkspace(name)}/>}
+    {createKind&&<CreateDialog kind={createKind} initialName={createKind==='project'?'MyApp':createKind==='scratch'?'Scratch.swift':(selectedFolder?selectedFolder+'/':'')+(createKind==='folder'?'NewFolder':'NewFile.swift')} busy={fileBusy} onClose={()=>setCreateKind(null)} onCreate={name=>void createWorkspace(name)}/>}
     {quickOpen&&project&&<QuickOpen files={project.files} onClose={()=>setQuickOpen(false)} onSelect={path=>void openFile(path)}/>}
     <footer className="footer"><div><GitBranch size={13}/><span>Local workspace</span></div><div><span className={'dot '+(running?'amber':status==='failed'?'red':'green')}/>{statusLabel(status)}</div><div className="footer-end">{current&&<><span>Ln {line.line}, Col {line.col}</span><span>{languageOf(current)}</span><span>UTF-8</span></>}<span><Cable size={13}/> USB baseline</span></div></footer>
   </div>;

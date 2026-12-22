@@ -6,6 +6,7 @@ Native iOS development on Windows, powered by your existing Swift + xtool enviro
 ## Start here
 - [Download XDev 0.5.0 Windows x64 installer ZIP (developer preview)](https://github.com/Lilqee29/Xdev/actions/runs/51047829101/artifacts/17542609120)
 - [Preview the new Midnight workspace and onboarding](docs/MIDNIGHT-UPDATE.md)
+- [0.6.1 Workspace, Marketplace & MCP guide](docs/WORKSPACE-061.md)
 - [0.6.0 Device Lab and retest checklist](docs/DEVICE-LAB.md)
 - [Release notes and download status](RELEASES.md)
 - [Development log](docs/PROGRESS.md)

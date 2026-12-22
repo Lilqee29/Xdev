@@ -68,3 +68,6 @@ Based on live Windows/WSL/iPhone QA (`docs/TEST.md`):
 
 ### 0.6.0 candidate implementation status
 See [Device Lab](DEVICE-LAB.md) for implemented scope and verification. USB ownership controls and redacted layer-by-layer checks are implemented in source; automatic retry, driver remediation, wireless transport, screen capture, and full hardware validation remain open.
+
+## 0.6.1 — Owner feedback
+Source implementation of hierarchical file explorer, confined folder creation and guarded file deletion, language icons, Open VSX metadata search, and copyable MCP setup guide. [Retest plan](WORKSPACE-061.md). Full VS Code extension execution, automated install, recursive deletion and native hardware validation remain open.

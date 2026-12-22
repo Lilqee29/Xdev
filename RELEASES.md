@@ -84,3 +84,6 @@ Author: ChatGPT · 22 December 2026. Active-file polling, focus/manual refresh, 
 - Swiftly fallback in WSL and native Swift scratch formatting.
 - MCP 0.2.1 corrects false USB attach success and provisioning progress errors.
 - [Retest plan](docs/DEVICE-LAB.md). Windows build and real-device validation are separate gates; no release or installer success is assumed.
+
+## 0.6.1 — Workspace, Marketplace & MCP Guide (candidate)
+Nested folders, confirmed file deletion, language icons, Open VSX read-only search with manual static snippet import, and an in-app MCP setup and tool reference. See [verification and test plan](docs/WORKSPACE-061.md). No new installer is claimed until Windows CI succeeds.

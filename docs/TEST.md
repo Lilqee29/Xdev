@@ -131,3 +131,6 @@ Stop after three attempts at the same failure and add the redacted problem to `d
 
 ## 0.6.0 focused retest
 Follow [Device Lab checklist](DEVICE-LAB.md) before repeating installation, signing, or screenshot tests.
+
+## 0.6.1 workspace retest
+See [Workspace, Marketplace & MCP checklist](WORKSPACE-061.md).

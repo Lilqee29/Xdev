@@ -65,6 +65,6 @@ export function Extensions({ enabled, onChange }: { enabled: string[]; onChange:
       })}
       {items.length === 0 && <div className="info-card extension-empty"><Search size={23}/><h2>No matching extensions</h2><p>{activeOnly?'Switch to All to explore available extensions.':'Try searching for snippets or editor tools.'}</p><button className="button" onClick={() => {setQuery(''); setActiveOnly(false);}}>Show all extensions</button></div>}
     </div>
-    <p className="page-note">These extensions run only as editor features. Imported VSIX snippet contributions are available below; executable scripts and marketplaces are not supported.</p>
+    <p className="page-note">These extensions run only as editor features. Imported VSIX snippet contributions are available below; executable extension scripts are not supported.</p>
   </>;
 }

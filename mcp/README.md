@@ -2,7 +2,7 @@
 
 Standalone Model Context Protocol (MCP) server that gives AI agents controlled access to XDev project, Swift, SourceKit-LSP, `xtool`, and optional device screenshot workflows—kept and documented separately inside `mcp/`.
 
-## Tools (18)
+## Tools (21)
 
 | Category | Tool | Purpose | Approval |
 | --- | --- | --- | --- |
@@ -57,7 +57,7 @@ Or add manually to your MCP client config:
   "mcpServers": {
     "xdev": {
       "command": "node",
-      "args": ["C:/Users/qoyum/Desktop/Xdev/Xdev/mcp/dist/index.js"],
+      "args": ["C:/path/to/Xdev/mcp/dist/index.js"],
       "env": {
         "XDEV_MCP_POLICY": "require-approval"
       }

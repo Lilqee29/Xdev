@@ -103,3 +103,6 @@ MCP work left untouched for parallel agents. Added active-file polling and focus
 
 ## 0.6.0 reliability update — ChatGPT, 2026-12-22
 Source changes based on the owner’s USB troubleshooting and session log. See [Device Lab](DEVICE-LAB.md) for fixes, limits, and retest order. The existing 0.5.0 main branch remains the known baseline until the candidate is verified.
+
+## 0.6.1 — ChatGPT, 2026-12-22
+Owner requested nested folders, deletion, icons, marketplace and MCP guide. See [workspace update](WORKSPACE-061.md) for implemented scope, local verification and retest checklist. The 0.6.0 Windows run initially failed on the MCP version assertion and was restarted after correcting the version comparison.
