@@ -7,7 +7,7 @@ const MAX_SESSIONS:usize=6;
 const MAX_PENDING:usize=512*1024;
 type Buffer=Arc<Mutex<(VecDeque<u8>,bool)>>;
 struct Shell {
-    label:String, child:Box<dyn Child+Send+Sync>, master:Box<dyn MasterPty+Send>,
+    label:String, workspace:Option<String>, child:Box<dyn Child+Send+Sync>, master:Box<dyn MasterPty+Send>,
     input:mpsc::SyncSender<Vec<u8>>, output:Buffer,
 }
 #[derive(Default)]
@@ -15,7 +15,7 @@ struct Inner{next:u32,shells:BTreeMap<u32,Shell>}
 #[derive(Clone,Default)]
 pub(crate) struct TerminalState(Arc<Mutex<Inner>>);
 #[derive(Serialize)]
-pub(crate) struct ShellInfo{id:u32,label:String,running:bool}
+pub(crate) struct ShellInfo{id:u32,label:String,running:bool,workspace:Option<String>}
 #[derive(Serialize)]
 pub(crate) struct ShellRead{bytes:Vec<u8>,dropped:bool,running:bool}
 fn running(shell:&mut Shell)->bool{matches!(shell.child.try_wait(),Ok(None))}
@@ -24,7 +24,7 @@ fn command(kind:&str,project:Option<PathBuf>)->Result<CommandBuilder,String>{
     if !cfg!(windows){return Err("Interactive shell support is available in the Windows desktop.".into());}
     let system=PathBuf::from(std::env::var_os("SystemRoot").ok_or("Windows system directory unavailable.")?).join("System32");
     let mut cmd=match kind {
-        "powershell"=>{let mut cmd=CommandBuilder::new(system.join("WindowsPowerShell").join("v1.0").join("powershell.exe"));cmd.args(["-NoLogo","-NoProfile"]);if let Some(path)=project.as_ref().filter(|p|p.is_dir()){cmd.cwd(path);}cmd},
+        "powershell"=>{let mut cmd=CommandBuilder::new(system.join("WindowsPowerShell").join("v1.0").join("powershell.exe"));cmd.args(["-NoLogo","-NoProfile"]);if let Some(path)=project.as_ref(){cmd.cwd(path);}else if let Some(home)=std::env::var_os("USERPROFILE").map(PathBuf::from).filter(|p|p.is_dir()){cmd.cwd(home);}cmd},
         "wsl"=>{let mut cmd=CommandBuilder::new(system.join("wsl.exe"));if let Some(path)=project.as_ref(){
             let target=crate::xtool::wsl_target(path.to_str().ok_or("Unsupported project path.")?)?;
             if let Some(distro)=target.distribution{cmd.args(["--distribution",&distro]);}
@@ -41,6 +41,7 @@ fn launch(state:TerminalState,kind:String,project:Option<PathBuf>,rows:u16,cols:
     let pair=native_pty_system().openpty(size(rows,cols)).map_err(|_|"Could not create Windows pseudoterminal.")?;
     let mut reader=pair.master.try_clone_reader().map_err(|_|"Could not open terminal output.")?;
     let mut writer=pair.master.take_writer().map_err(|_|"Could not open terminal input.")?;
+    let workspace=project.as_ref().map(|p|p.file_name().unwrap_or(p.as_os_str()).to_string_lossy().into_owned());
     let child=pair.slave.spawn_command(command(&kind,project)?).map_err(|_|"Could not start the selected shell.")?;
     drop(pair.slave);
     let output:Buffer=Arc::new(Mutex::new((VecDeque::new(),false)));
@@ -60,20 +61,24 @@ fn launch(state:TerminalState,kind:String,project:Option<PathBuf>,rows:u16,cols:
     inner.next=inner.next.checked_add(1).ok_or("Terminal session limit reached.")?;
     let id=inner.next;
     let label=if kind=="wsl"{"WSL"}else{"PowerShell"}.to_owned();
-    inner.shells.insert(id,Shell{label:label.clone(),child,master:pair.master,input:tx,output});
-    Ok(ShellInfo{id,label,running:true})
+    inner.shells.insert(id,Shell{label:label.clone(),workspace:workspace.clone(),child,master:pair.master,input:tx,output});
+    Ok(ShellInfo{id,label,running:true,workspace})
 }
 #[tauri::command]
 pub(crate) async fn terminal_new(state:tauri::State<'_,TerminalState>,session:tauri::State<'_,crate::SharedState>,kind:String,confirmed:bool,rows:u16,cols:u16)->Result<ShellInfo,String>{
     if !confirmed{return Err("Confirm opening a local interactive shell first.".into());}
-    let project={let s=session.0.lock().map_err(crate::lock_error)?;s.launch_path.clone()};
+    let project={let s=session.0.lock().map_err(crate::lock_error)?;
+        if let Some(path)=s.launch_path.as_ref(){
+            if Some(crate::workspace::canonical_root(path)?)!=s.root{return Err("Workspace changed. Reopen it before starting a terminal.".into());}
+        }
+        s.launch_path.clone()};
     let shared=state.inner().clone();
     tauri::async_runtime::spawn_blocking(move||launch(shared,kind,project,rows,cols)).await.map_err(|_|"Terminal worker ended.".to_owned())?
 }
 #[tauri::command]
 pub(crate) fn terminal_list(state:tauri::State<'_,TerminalState>)->Result<Vec<ShellInfo>,String>{
     let mut inner=state.0.lock().map_err(crate::lock_error)?;
-    Ok(inner.shells.iter_mut().map(|(id,s)|ShellInfo{id:*id,label:s.label.clone(),running:running(s)}).collect())
+    Ok(inner.shells.iter_mut().map(|(id,s)|ShellInfo{id:*id,label:s.label.clone(),workspace:s.workspace.clone(),running:running(s)}).collect())
 }
 #[tauri::command]
 pub(crate) fn terminal_read(state:tauri::State<'_,TerminalState>,id:u32)->Result<ShellRead,String>{

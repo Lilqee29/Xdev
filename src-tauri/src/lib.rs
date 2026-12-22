@@ -14,6 +14,7 @@ mod marketplace;
 mod wireless;
 mod windows_tools;
 mod user_terminal;
+mod recent_projects;
 
 use serde::Serialize;
 use std::{path::PathBuf, process::{Child, Command}, sync::{Arc, Mutex, mpsc}, thread, time::{Duration, Instant}};
@@ -27,6 +28,8 @@ struct Session {
     root: Option<PathBuf>,
     launch_path: Option<PathBuf>,
     job: Option<Job>,
+    dirty: bool,
+    allow_exit: bool,
 }
 enum JobStage {
     Build, UsbRun,
@@ -59,7 +62,7 @@ impl Job {
 }
 
 #[derive(Serialize)]
-struct Project { root: String, files: Vec<String>, folders:Vec<String> }
+struct Project { root: String, files: Vec<String>, folders:Vec<String>, #[serde(rename="historyId")] history_id:Option<String> }
 #[derive(Serialize)]
 struct Outcome { ok: bool, message: String }
 #[derive(Serialize)]
@@ -74,27 +77,29 @@ async fn choose_project(app: AppHandle, state: State<'_, SharedState>, lsp:State
     if state.0.lock().map_err(lock_error)?.job.is_some() {
         return Err("Cancel or finish the active command before changing projects.".into());
     }
-    let selected = tauri::async_runtime::spawn_blocking(move || app.dialog().file().blocking_pick_folder())
+    let picker=app.clone();
+    let selected = tauri::async_runtime::spawn_blocking(move || picker.dialog().file().blocking_pick_folder())
         .await.map_err(|_| "Folder dialog could not be opened.")?;
     let Some(selected) = selected else { return Ok(None); };
     let path = selected.into_path().map_err(|_| "Select a local filesystem folder.")?;
     let root = workspace::canonical_root(&path)?;
-    let files = workspace::list_files(&root);
-    let folders=workspace::list_folders(&root);
+    let (files,folders)=workspace::list_tree(&root);
     let display = path.to_string_lossy().to_string();
     let mut session = state.0.lock().map_err(lock_error)?;
     if session.job.is_some() { return Err("Command started while choosing a folder; please try again after it completes.".into()); }
     language_server::stop_all(&lsp);
+    let history_id=recent_projects::record(&app,&path,&root).ok();
     session.root = Some(root);
     session.launch_path = Some(path);
-    Ok(Some(Project { root: display, files, folders }))
+    Ok(Some(Project { root: display, files, folders, history_id }))
 }
 
 #[tauri::command]
 async fn create_project(app:AppHandle,state:State<'_,SharedState>,lsp:State<'_,language_server::LspState>,name:String)->Result<Option<Project>,String>{
     if !project_create::valid_name(&name){return Err("Use a valid project name.".into());}
     if state.0.lock().map_err(lock_error)?.job.is_some(){return Err("Finish the active command first.".into());}
-    let selected=tauri::async_runtime::spawn_blocking(move||app.dialog().file().blocking_pick_folder()).await.map_err(|_|"Folder dialog failed.")?;
+    let picker=app.clone();
+    let selected=tauri::async_runtime::spawn_blocking(move||picker.dialog().file().blocking_pick_folder()).await.map_err(|_|"Folder dialog failed.")?;
     let Some(selected)=selected else{return Ok(None);};
     let parent=selected.into_path().map_err(|_|"Choose a local folder.")?;
     let mut session=state.0.lock().map_err(lock_error)?;
@@ -106,8 +111,43 @@ async fn create_project(app:AppHandle,state:State<'_,SharedState>,lsp:State<'_,l
     let files=workspace::list_files(&root);
     let folders=workspace::list_folders(&root);
     language_server::stop_all(&lsp);
+    let history_id=recent_projects::record(&app,&launch,&root).ok();
     session.root=Some(root);session.launch_path=Some(launch.clone());
-    Ok(Some(Project{root:launch.to_string_lossy().to_string(),files,folders}))
+    Ok(Some(Project{root:launch.to_string_lossy().to_string(),files,folders,history_id}))
+}
+#[tauri::command]
+async fn open_recent(app:AppHandle,state:State<'_,SharedState>,id:String)->Result<Project,String>{
+    let shared=state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move||{
+        let (path,root)=recent_projects::lookup(&app,&id)?;
+        let (files,folders)=workspace::list_tree(&root);
+        let mut session=shared.0.lock().map_err(lock_error)?;
+        if session.job.is_some(){return Err("Finish the active command before changing projects.".into());}
+        if workspace::canonical_root(&path)?!=root{return Err("Recent project changed. Select the folder again.".into());}
+        language_server::stop_all(&app.state::<language_server::LspState>());
+        let history_id=recent_projects::record(&app,&path,&root).ok();
+        session.root=Some(root);session.launch_path=Some(path.clone());
+        Ok(Project{root:path.to_string_lossy().into(),files,folders,history_id})
+    }).await.map_err(|_|"Could not reopen the recent project.".to_owned())?
+}
+#[tauri::command]
+fn close_project(app:AppHandle,state:State<'_,SharedState>,lsp:State<'_,language_server::LspState>,forget_last:bool)->Result<(),String>{
+    let mut session=state.0.lock().map_err(lock_error)?;
+    if session.job.is_some(){return Err("Finish the active command before closing the project.".into());}
+    language_server::stop_all(&lsp);session.root=None;session.launch_path=None;
+    if forget_last{let _=recent_projects::clear_last(&app);}
+    Ok(())
+}
+#[tauri::command]
+fn set_workspace_dirty(state:State<'_,SharedState>,dirty:bool)->Result<(),String>{
+    state.0.lock().map_err(lock_error)?.dirty=dirty;Ok(())
+}
+#[tauri::command]
+fn confirm_exit(app:AppHandle,state:State<'_,SharedState>)->Result<(),String>{
+    state.0.lock().map_err(lock_error)?.allow_exit=true;
+    let result=app.get_webview_window("main").ok_or("Main window unavailable.")?.close();
+    if result.is_err(){state.0.lock().map_err(lock_error)?.allow_exit=false;}
+    result.map_err(|_|"Could not close the window.".into())
 }
 #[tauri::command]
 fn create_file(state:State<'_,SharedState>,path:String)->Result<Vec<String>,String>{
@@ -159,7 +199,10 @@ fn refresh_files(state: State<'_, SharedState>) -> Result<Vec<String>, String> {
 #[tauri::command]
 fn read_file(state: State<'_, SharedState>, path: String) -> Result<String, String> {
     let session = state.0.lock().map_err(lock_error)?;
-    workspace::read_text(session.root.as_deref().ok_or("Open a project folder first.")?, &path)
+    let root=session.root.as_deref().ok_or("Open a project folder first.")?;
+    let launch=session.launch_path.as_deref().ok_or("Open the project again.")?;
+    if workspace::canonical_root(launch)?!=root{return Err("Project directory changed. Open it again before reading.".into());}
+    workspace::read_text(root,&path)
 }
 
 #[tauri::command]
@@ -461,8 +504,15 @@ pub fn start() {
                 .build()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![choose_project, create_project, create_file, create_folder, delete_file, refresh_folders, refresh_files, read_file, save_file, run, run_wireless, build_project, stop, setup_check, marketplace::marketplace_search, marketplace::marketplace_details, marketplace::marketplace_download, device_lab::device_report, device_lab::device_switch, device_lab::device_share, wireless::wireless_status, wireless::wireless_discover, wireless::wireless_pair, wireless::wireless_connect, wireless::wireless_disconnect, windows_tools::install_device_tools, windows_tools::device_tools_status, user_terminal::terminal_new, user_terminal::terminal_list, user_terminal::terminal_read, user_terminal::terminal_write, user_terminal::terminal_resize, user_terminal::terminal_close, syntax_check::check_swift, language_server::lsp_start, language_server::lsp_send, language_server::lsp_poll, language_server::lsp_stop, scratch_run::run_swift_scratch, project_search::search_project, upstream::check_xtool_updates, setup_download::stage_xtool, setup_download::activate_xtool, setup_download::open_setup_page, setup_download::choose_xcode_archive, setup_download::open_xtool_setup, formatter::format_swift])
+        .invoke_handler(tauri::generate_handler![choose_project, create_project, open_recent, close_project, set_workspace_dirty, confirm_exit, recent_projects::recent_projects, recent_projects::forget_recent, recent_projects::clear_recents, create_file, create_folder, delete_file, refresh_folders, refresh_files, read_file, save_file, run, run_wireless, build_project, stop, setup_check, marketplace::marketplace_search, marketplace::marketplace_details, marketplace::marketplace_download, device_lab::device_report, device_lab::device_switch, device_lab::device_share, wireless::wireless_status, wireless::wireless_discover, wireless::wireless_pair, wireless::wireless_connect, wireless::wireless_disconnect, windows_tools::install_device_tools, windows_tools::device_tools_status, user_terminal::terminal_new, user_terminal::terminal_list, user_terminal::terminal_read, user_terminal::terminal_write, user_terminal::terminal_resize, user_terminal::terminal_close, syntax_check::check_swift, language_server::lsp_start, language_server::lsp_send, language_server::lsp_poll, language_server::lsp_stop, scratch_run::run_swift_scratch, project_search::search_project, upstream::check_xtool_updates, setup_download::stage_xtool, setup_download::activate_xtool, setup_download::open_setup_page, setup_download::choose_xcode_archive, setup_download::open_xtool_setup, formatter::format_swift])
         .on_window_event(|window, event| {
+            if window.label()=="main" {
+                if let WindowEvent::CloseRequested{api,..}=event {
+                    let shared=window.state::<SharedState>();
+                    let guard=shared.0.lock().map(|s|!s.allow_exit&&(s.dirty||s.job.is_some())).unwrap_or(true);
+                    if guard{api.prevent_close();let _=window.emit("xdev-close-requested",());}
+                }
+            }
             if window.label() == "main" && matches!(event, WindowEvent::Destroyed) {
                 language_server::stop_all(&window.state::<language_server::LspState>());
                 let shared = window.state::<SharedState>();

@@ -100,3 +100,6 @@ See [0.8.1 patch notes and Windows retest](docs/XDEV-081.md). No public release 
 ## 0.8.2 development preview
 
 See [0.8.2 notes and reliability checklist](docs/XDEV-082.md).
+
+## 0.8.3 development preview
+Recent projects, workspace/tab restoration, local-only history controls, native close warning, safer file reads and terminal workspace context. Owner-confirmed hotspot success. See [0.8.3 notes](docs/XDEV-083.md).

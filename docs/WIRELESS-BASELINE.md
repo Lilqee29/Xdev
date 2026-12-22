@@ -44,3 +44,8 @@ References:
 - https://learn.microsoft.com/windows/wsl/connect-usb
 
 External utility distribution: [pymobiledevice3 11.82.0 on PyPI](https://pypi.org/project/pymobiledevice3/11.82.0/) (GPL-3.0-or-later). XDev does not include that package in its installer; the user may approve a separate installation. The app preserves any detected working CLI and can create an isolated per-user Python environment for the missing tool. Python 3.13/3.14 is a deliberately conservative installation requirement; existing compatible CLI installations are accepted regardless of their Python version. The pinned top-level package is fetched from PyPI, not a fully locked or independently hash-pinned dependency set.
+
+## December 23, 2026 — owner follow-up
+- The owner reported that the 0.8.1 GUI connection/run workflow succeeded on their phone.
+- The owner also confirmed deployment workflow worked using an iPhone hotspot. This is separate from the home-network result; a conventional router is not a requirement for every successful session.
+- Hotspot reconnection after sleep, network changes, sustained transfer, different phones and first-time pairing over hotspot are not yet independently tested.

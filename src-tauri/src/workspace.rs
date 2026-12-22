@@ -84,6 +84,7 @@ fn scan_tree(root: &Path) -> (Vec<String>,Vec<String>) {
     result.sort(); folders.sort();
     (result,folders)
 }
+pub fn list_tree(root:&Path)->(Vec<String>,Vec<String>){scan_tree(root)}
 pub fn list_files(root:&Path)->Vec<String>{scan_tree(root).0}
 pub fn list_folders(root:&Path)->Vec<String>{scan_tree(root).1}
 

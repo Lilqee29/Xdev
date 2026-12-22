@@ -5,7 +5,7 @@ import {FitAddon} from '@xterm/addon-fit';
 import {Plus,Terminal,X,Trash2} from 'lucide-react';
 import '@xterm/xterm/css/xterm.css';
 import './UserTerminal.css';
-type Session={id:number;label:string;running:boolean};
+type Session={id:number;label:string;running:boolean;workspace?:string|null};
 type Packet={bytes:number[];dropped:boolean;running:boolean};
 type View={term:Xterm;fit:FitAddon;node:HTMLDivElement};
 export function UserTerminal({demo,visible}:{demo:boolean;visible:boolean}){
@@ -71,7 +71,7 @@ export function UserTerminal({demo,visible}:{demo:boolean;visible:boolean}){
   <aside className="terminal-sidebar" aria-label="Terminal sessions">
    <div className="terminal-sidebar-head"><strong>TERMINALS</strong><button className="icon-btn" title="New terminal" aria-label="New terminal" disabled={demo||busy||sessions.length>=6} onClick={()=>void create()}><Plus size={16}/></button></div>
    <select aria-label="Terminal shell" value={kind} onChange={e=>setKind(e.currentTarget.value as typeof kind)}><option value="powershell">PowerShell</option><option value="wsl">WSL</option></select>
-   {sessions.map(s=><div key={s.id} className={'terminal-session '+(selected===s.id?'selected':'')}><button className="terminal-select" onClick={()=>setSelected(s.id)}><Terminal size={14}/><span>{s.label} {s.id}{!s.running?' · exited':''}</span></button><button className="icon-btn" title="Close terminal" aria-label={'Close terminal '+s.id} onClick={()=>void close(s.id)}><Trash2 size={13}/></button></div>)}
+   {sessions.map(s=><div key={s.id} className={'terminal-session '+(selected===s.id?'selected':'')}><button className="terminal-select" aria-label={s.label+' '+s.id+(s.running?'':' · exited')} title={s.workspace?'Started in workspace: '+s.workspace:'Started in home folder'} onClick={()=>setSelected(s.id)}><Terminal size={14}/><span>{s.label} {s.id}{!s.running?' · exited':''}{s.workspace&&<small className="terminal-origin" aria-hidden="true">{s.workspace}</small>}</span></button><button className="icon-btn" title="Close terminal" aria-label={'Close terminal '+s.id} onClick={()=>void close(s.id)}><Trash2 size={13}/></button></div>)}
   </aside>
  </div>;
 }

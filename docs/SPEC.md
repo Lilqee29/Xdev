@@ -82,3 +82,9 @@ Skip 0.7.0. Preserve 0.6.1's project/editor/MCP functionality. See [owner-confir
 - [ ] Full regression suite and native Windows CI installer (unsigned preview).
 - [ ] Physical GUI device test, sleep/reconnect test, clean setup and manual app launch.
 - [ ] 1.0: public release and professional README/screenshots after owner approval and successful acceptance tests.
+
+## 0.8.3 — Reliability continuation
+- [x] Local project recents, optional reopen and editor metadata restore.
+- [x] Record owner-confirmed hotspot and home-network success separately.
+- [x] Add source-level close and workspace path checks; native confirmation remains a test item.
+- [ ] Verify Windows installer, native restore, close protection, terminal origin and hot-switch network behavior on real hardware.
