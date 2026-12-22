@@ -1,4 +1,5 @@
 name: Windows preview
+# Revision 2: retry native compilation after correcting the Rust error type.
 on:
   push:
     branches: [main]

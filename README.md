@@ -9,6 +9,7 @@ Native iOS development on Windows, powered by your existing Swift + xtool enviro
 - [Technical specification](docs/SPEC.md)
 - [Verified resources](resources/README.md)
 - [Manual hardware tests](docs/TEST.md)
+- [Browser demo verification and screenshots](docs/BROWSER-SMOKE.md)
 
 The original goal is to create an editor that can build and install iOS apps on real devices without a Mac. XDev starts with an original Tauri + Rust desktop shell and a separate VS Code extension scaffold. The owner has reported that their USB-connected Hello World already builds and launches using xtool. Wireless deployment, touch control, and the standalone build itself must be validated separately.
 

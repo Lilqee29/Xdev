@@ -108,7 +108,7 @@ pub fn save_text(root: &Path, relative: &str, content: &str) -> Result<(), Strin
     }
     file.write_all(content.as_bytes()).map_err(|_| "Cannot write project file.")?;
     file.set_len(content.len() as u64).map_err(|_| "Cannot update project file size.")?;
-    file.sync_all().map_err(|_| "Cannot flush project file.")
+    file.sync_all().map_err(|_| "Cannot flush project file.".to_owned())
 }
 
 #[cfg(test)]

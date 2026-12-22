@@ -28,3 +28,9 @@ Owner explicitly asked to avoid Electron and reuse open-source projects. The des
 The complete desktop source was committed to main (`083c7d9`). The initial workflow proposal with automatic release publication and persistent `contents: write` was rejected by the safety reviewer. The replacement workflow has only `contents: read`, builds on its own workflow-file changes or manual dispatch, and uploads an Actions artifact. Publishing to GitHub Releases is a separate owner-approved step.
 
 Build-only CI accepted and run started: https://github.com/Lilqee29/Xdev/actions/runs/50936947356 (workflow commit `a1614ca`). At this log entry the job is in progress, not successful yet. Download the installer from its Artifacts section if all steps pass.
+
+## Browser smoke test recovery
+The original system Chromium wrapper lacked its actual binary. I installed test-only headless Chromium and Playwright Core inside ignored `.tmp/smoke/`, rebuilt the final frontend, and tested its production preview. PASS: landing screen, local Monaco syntax editor demo, disabled native actions in browser demo, setup/release/progress navigation, no page exceptions, no external browser requests. Reviewed editor and setup screenshots at 1440×900. [Reproduction and screenshots](BROWSER-SMOKE.md). Native Windows WebView and actual IPC remain unverified.
+
+## Windows CI attempt 1 — failure diagnosed and fixed
+Run 50936947356 passed the Windows frontend compile/build and all five JavaScript tests. Rust compilation failed with E0308 in `workspace.rs` `save_text`: the final `sync_all().map_err(...)` expression returned `Result<(), &str>` instead of `Result<(), String>`. Changed the fixed error message to `.to_owned()`; this preserves the operation, error handling, and all tests. Retrying Windows build with the same read-only artifact permissions. No installer was produced by the failed run.
