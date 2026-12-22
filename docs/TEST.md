@@ -119,5 +119,8 @@ Stop after three attempts at the same failure and add the redacted problem to `d
      1. **One-click USB Connect / Reset / Watchdog inside XDev Setup**: Integrate `usbipd list` → `attach` → `detach` (revert) + drop-timer and `LockdownClient.Error.muxError` auto-refresh directly into the XDev UI instead of manual PowerShell/WSL steps.
      2. **Clearer `opTimeout` & `muxError` guidance**: Detect `opTimeout` / `muxError` in both XDev and `xdev-mcp` and show a single-click "Refresh USB & Retry" action; ignore `[Provisioning] ...%` progress lines in `parseBuildDiagnostics`.
      3. **Document `swiftly` direct-toolchain symlinks** in XDev Setup so `wsl.exe --exec swift` works out of the box.
-6. **Still pending physical iPhone verification**:
-   - [ ] Desktop **Run project** (`D03`), tap interaction (`D04`), USB unplug recovery (`D07`), MCP `xdev_run` (`D08`), and screenshot/mirroring (`V02`–`V09`).
+6. **Wireless experimental verification (`V07` — 2026-12-22)**:
+   - [x] Installed `pymobiledevice3 11.82.0` on Windows host and fixed `xdev_device_status` (`--help` probe instead of `--version`; verified `available: true`, `host: "host"`).
+   - [x] **`V07` Wireless discovery & trusted read (USB unplugged)**: `pymobiledevice3 bonjour mobdev2` discovered `iPhone14,5` on local Wi-Fi, and `pymobiledevice3 lockdown info --mobdev2` returned `ProductVersion: 27.2.1` (discovery/read proven; no private identifiers logged).
+7. **Still pending physical iPhone verification**:
+   - [ ] Desktop **Run project** (`D03`), tap interaction (`D04`), MCP `xdev_run` (`D08`), wireless deploy (`V08`), and screenshot/mirroring (`V02`–`V05`, `V09`).

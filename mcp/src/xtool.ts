@@ -280,11 +280,11 @@ export async function formatSwiftSource(content: string, projectRoot?: string): 
  */
 export async function checkDeviceTool(): Promise<DeviceStatusResult> {
   let hostMode: 'host' | 'wsl' | 'none' = 'none';
-  const direct = await runProcess({ command: 'pymobiledevice3', args: ['--version'] }, { timeoutMs: 5000 });
+  const direct = await runProcess({ command: 'pymobiledevice3', args: ['--help'] }, { timeoutMs: 5000 });
   if (direct.ok) {
     hostMode = 'host';
   } else if (process.platform === 'win32') {
-    const wsl = await runProcess(buildWslCommand('pymobiledevice3', ['--version']), { timeoutMs: 5000 });
+    const wsl = await runProcess(buildWslCommand('pymobiledevice3', ['--help']), { timeoutMs: 5000 });
     if (wsl.ok) {
       hostMode = 'wsl';
     }
