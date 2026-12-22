@@ -106,3 +106,9 @@ Source changes based on the owner’s USB troubleshooting and session log. See [
 
 ## 0.6.1 — ChatGPT, 2026-12-22
 Owner requested nested folders, deletion, icons, marketplace and MCP guide. See [workspace update](WORKSPACE-061.md) for implemented scope, local verification and retest checklist. The 0.6.0 Windows run initially failed on the MCP version assertion and was restarted after correcting the version comparison.
+
+- 0.8.0 settings UI (ChatGPT UI agent): central Settings shell, connection mode selection, managed wireless pairing/discovery/connect controls, protected output label, draggable and keyboard-adjustable explorer/device/output panels, strict local geometry persistence, setup and device-tools integration. Physical-device testing of these new UI flows remains pending; mocked native tests verify rendering and command routing only.
+
+## 0.8.0 — Wireless-first integration
+Author: ChatGPT (lead), wireless/backend, workspace UI and marketplace collaborators — 2026-12-22.
+Owner proved the Windows classic wireless pairing/tunnel/installation after a narrow temporary firewall rule and a signed WSL IPA build, with USB disconnected. See WIRELESS-BASELINE.md. Source implementation integrates that route, optional userspace mode, device settings, persistent panel sizing, protected progress, explicit USB sharing and pairing checks, opt-in isolated missing Windows device package installation and reviewed static Open VSX downloads. Existing MCP and editor workflows retained. See XDEV-080.md for problem/fix log and acceptance tests. Native Windows compilation and physical GUI hardware tests are separate gates.

@@ -20,3 +20,18 @@
 .extension-empty h2 {font-size:17px;color:var(--text);margin:9px 0}
 .extension-empty .button {margin-top:9px}
 @media (max-width:620px) {.extension-list .extension-card{flex-wrap:wrap;gap:10px;padding:13px 2px}.extension-body{flex:1 1 calc(100% - 60px)}.extension-action{flex:1;flex-direction:row;align-items:center;justify-content:flex-end}.extension-toolbar{gap:8px}}
+.marketplace {margin-bottom:38px}
+.marketplace-boundary{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:12px;line-height:1.55;margin-bottom:16px}
+.marketplace-boundary svg{color:var(--accent);flex:none}
+.marketplace-review.info-card{padding:18px;margin:12px 0}
+.marketplace-review-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.marketplace-review-heading h2{margin:0;font-size:17px}
+.marketplace-review-heading p{margin:4px 0}
+.marketplace-review .button{margin-top:8px}
+.marketplace-hash{margin:10px 0;color:var(--muted);font-size:12px}
+.marketplace-hash code{display:block;overflow-wrap:anywhere;margin-top:8px}
+.marketplace-preview{border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
+.marketplace-preview h3{margin:0}
+.marketplace-snippet-list{max-height:300px;overflow:auto;margin-top:10px;padding-right:6px}
+.marketplace-snippet-list pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border:1px solid var(--line);border-radius:6px;font-size:12px;background:var(--side);margin:6px 0 16px}
+.marketplace details summary{cursor:pointer}

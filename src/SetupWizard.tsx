@@ -4,10 +4,11 @@ import { invoke } from '@tauri-apps/api/core';
 import { Activity, ArrowRight, Check, ChevronRight, CircleAlert, CloudDownload, FolderOpen, LoaderCircle, LockKeyhole, Settings2, Smartphone, Wifi } from 'lucide-react';
 import './SetupWizard.css';
 import { DeviceLab } from './DeviceLab';
+import { DeviceTools } from './DeviceTools';
 
 type Result = { name:string; ok:boolean; detail:string };
 type StageResult = { state:'skipped'|'cancelled'|'staged'|'already_staged'; message:string; path:string|null; version:string|null; sha256:string|null };
-type Props = { checks:Result[]|null; checking:boolean; demo:boolean; onScan:()=>void; onFinish:()=>void; onUpdates:()=>void };
+type Props = { checks:Result[]|null; checking:boolean; demo:boolean; onScan:()=>void; onFinish:()=>void; onUpdates:()=>void; onConnections:()=>void };
 const requiredNames = ['Host environment','Swift CLI','iOS SDK','xtool CLI','USB mux'];
 const guides = [
   { name:'WSL', check:'Host environment', url:'https://learn.microsoft.com/windows/wsl/install', help:'If no WSL environment is available, install a supported Linux distribution using Microsoft’s instructions.' },
@@ -16,7 +17,7 @@ const guides = [
   { name:'USB passthrough', check:'USB passthrough', url:'https://learn.microsoft.com/windows/wsl/connect-usb', help:'Install USBIPD if you are using the Windows USB passthrough route. Pair and trust your iPhone manually.' },
 ];
 
-export function SetupWizard({checks,checking,demo,onScan,onFinish,onUpdates}: Props) {
+export function SetupWizard({checks,checking,demo,onScan,onFinish,onUpdates,onConnections}: Props) {
   const [step,setStep] = useState(0);
   useEffect(()=>{document.querySelector('.page-scroll')?.scrollTo({top:0});},[step]);
   const [fetching,setFetching] = useState(false);
@@ -63,14 +64,14 @@ export function SetupWizard({checks,checking,demo,onScan,onFinish,onUpdates}: Pr
       {fetching&&<div className="setup-download-progress" role="status"><progress max={progress?.total||1} value={progress?Math.min(progress.received,progress.total):undefined}/><span>{progress?Math.floor(Math.min(1,progress.received/Math.max(1,progress.total))*100)+'% downloaded':'Preparing download…'}</span></div>}
       {staged&&<div role="status" className="setup-result"><strong>{staged.state==='staged'||staged.state==='already_staged'?'Verified file ready':staged.state==='skipped'?'Existing xtool kept':'Download cancelled'}</strong><p>{staged.message}</p>{staged.path&&<div className="setup-path"><code>{staged.path}</code><button className="button ghost" onClick={()=>void copy(staged.path!,'Path')}>{copied==='Path'?'Copied':'Copy path'}</button></div>}{staged.version&&<p>Release: {staged.version}</p>}{staged.sha256&&<p>SHA-256 verified against GitHub release metadata.</p>}{staged.path&&<p>Follow the official xtool instructions to rename the AppImage to <code>xtool</code>, make it executable, and add it to your Linux PATH. XDev has staged the file, not installed or run it.</p>}</div>}
       {error&&<p role="alert" className="page-note">{error}</p>}
-      <h3 className="subheading">Other prerequisites</h3>
+      <DeviceTools demo={demo}/><h3 className="subheading">Other prerequisites</h3>
       <div className="setup-guide-list">{guides.map(guide=>{const detected=checks?.find(item=>item.name===guide.check)?.ok;return <div className="setup-guide" key={guide.name}><div><strong>{guide.name}</strong><p>{detected?'Detected · no download needed.':guide.help}</p>{!detected&&<code className="setup-url">{guide.url}</code>}</div>{detected?<span className="badge green">Skipped</span>:<button className="button ghost" onClick={()=>void copy(guide.url,guide.name)}>{copied===guide.name?'Copied':'Copy guide link'}</button>}</div>})}</div>
       <div className="setup-guide"><div><strong>iOS SDK &amp; signing</strong><p>{sdk?.ok?'The darwin SDK is listed. Keep your existing SDK; compatibility and signing still need a real build check.':'Use your existing SDK if available, or follow xtool’s official interactive setup. A custom SDK identifier may require manual verification.'} Apple credentials remain outside XDev.</p><code className="setup-url">https://developer.apple.com/download/all/?q=Xcode</code></div><LockKeyhole size={20}/></div>
       <div className="setup-bottom"><button className="button ghost" onClick={()=>setStep(0)}>Back</button><button className="button primary" disabled={fetching} onClick={()=>setStep(2)}>Continue <ArrowRight size={16}/></button></div>
     </>}
     {step===2&&<>
-      <div className="setup-section-head"><div><h2>Connect your iPhone</h2><p>Reuse your working USB setup. Wireless deployment still requires hardware validation.</p></div><Smartphone size={30}/></div>
-      <DeviceLab demo={demo}/><div className="setup-guide-list"><div className="setup-guide"><Wifi size={24}/><div><strong>Wi-Fi</strong><p>Wireless pairing, deployment and live preview are separate capabilities. Keep USB until the wireless path is validated.</p></div><span className="badge amber">Experimental</span></div></div>
+      <div className="setup-section-head"><div><h2>Connect your iPhone</h2><p>Reuse your existing USB or Wi-Fi setup. The owner verified wireless installation from the command line; the new managed UI needs hardware testing.</p></div><Smartphone size={30}/></div>
+      <DeviceLab demo={demo}/><div className="setup-guide-list"><div className="setup-guide"><Wifi size={24}/><div><strong>Wi-Fi</strong><p>Pair, discover and connect from the dedicated device settings. USB remains available as a fallback.</p></div><button className="button primary" onClick={onConnections}>Wireless settings <ArrowRight size={15}/></button></div></div>
       <p className="page-note">Finishing setup opens the workspace. It does not mark untested hardware features as working or install missing system software.</p>
       <div className="setup-bottom"><button className="button ghost" onClick={()=>setStep(1)}>Back</button><button className="button ghost" onClick={onUpdates}>xtool updates</button><button className="button primary" onClick={onFinish}>Open workspace <ArrowRight size={16}/></button></div>
     </>}

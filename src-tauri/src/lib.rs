@@ -11,9 +11,11 @@ mod project_search;
 mod device_lab;
 mod swift_tools;
 mod marketplace;
+mod wireless;
+mod windows_tools;
 
 use serde::Serialize;
-use std::{path::PathBuf, process::Child, sync::{Arc, Mutex}, thread, time::Duration};
+use std::{path::PathBuf, process::{Child, Command}, sync::{Arc, Mutex, mpsc}, thread, time::{Duration, Instant}};
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 
@@ -25,7 +27,35 @@ struct Session {
     launch_path: Option<PathBuf>,
     job: Option<Job>,
 }
-struct Job { child: Child, cancelled: bool, build_only: bool }
+enum JobStage {
+    Build, UsbRun,
+    WifiBuild(wireless::Target),
+    WifiInstall { target: wireless::Target, bundle_id: Option<String> },
+    WifiLaunch,
+}
+struct Job {
+    child: Child,
+    cancelled: bool,
+    stage: JobStage,
+    output: mpsc::Receiver<String>,
+    started: Instant,
+    last_log: Option<String>,
+    artifact: Option<String>,
+    install_confirmed: bool,
+}
+impl Job {
+    fn start(command: Command, stage: JobStage) -> std::io::Result<Self> {
+        let (child, output) = wireless::spawn_logged(command)?;
+        Ok(Self { child, cancelled: false, stage, output, started: Instant::now(),
+            last_log: None, artifact: None, install_confirmed: false })
+    }
+    fn timeout(&self) -> Duration {
+        Duration::from_secs(match &self.stage {
+            JobStage::Build | JobStage::UsbRun | JobStage::WifiBuild(_) => 600,
+            JobStage::WifiInstall { .. } => 180, JobStage::WifiLaunch => 45,
+        })
+    }
+}
 
 #[derive(Serialize)]
 struct Project { root: String, files: Vec<String>, folders:Vec<String> }
@@ -140,33 +170,176 @@ fn save_file(state: State<'_, SharedState>, path: String, content: String, expec
     workspace::save_text(root, &path, &content, &expected)
 }
 
+// Allowlist stable progress/status phrases and broad diagnostic categories.
+// No arbitrary raw output, source text, paths, Apple IDs or auth data enters
+// the log event stream. Unknown diagnostics are intentionally summarized.
+fn safe_progress(line: &str) -> Option<String> {
+    let line = line.trim();
+    if line == "Planning..." { return Some("Planning build…".into()); }
+    if line == "Building for debugging..." || line == "Building for production..." { return Some("Swift compilation started.".into()); }
+    if line.starts_with("Build complete!") { return Some("Swift compilation completed.".into()); }
+    if line.starts_with("Packaging...") { return Some("Packaging application…".into()); }
+    for phase in ["Provisioning", "Signing"] {
+        let prefix = format!("[{phase}] ");
+        if let Some(percent) = line.strip_prefix(&prefix).and_then(|v| v.strip_suffix('%'))
+            .and_then(|v| v.parse::<u8>().ok()).filter(|v| *v <= 100) {
+            return Some(format!("{phase}: {percent}%"));
+        }
+    }
+    // InstallationProxy log timestamps and host names are discarded.
+    for stage in ["CreatingStagingDirectory", "ExtractingPackage", "InspectingPackage", "PreflightingApplication",
+        "VerifyingApplication", "CreatingContainer", "InstallingApplication", "PostflightingApplication",
+        "SandboxingApplication", "GeneratingApplicationMap", "InstallComplete"] {
+        if line.ends_with(&format!("Stage: {stage}")) { return Some(format!("Installation: {stage}")); }
+    }
+    if line.ends_with("Upload complete.") { return Some("Wireless upload complete.".into()); }
+    if line.ends_with("Installation succeed.") { return Some("Installation reported successful.".into()); }
+    if line.contains("LockdownClient.Error.muxError") || line.contains("opTimeout") {
+        return Some("Device service timed out or disconnected. Check the selected connection in Settings.".into());
+    }
+    if line.contains("error:") {
+        let message = if line.contains("cannot find") && line.contains("in scope") { "Compiler error: name or type not found in scope." }
+            else if line.contains("cannot convert") { "Compiler error: incompatible types." }
+            else if line.contains("no such module") { "Compiler error: module unavailable." }
+            else if line.contains("expected") { "Compiler error: expected syntax is missing." }
+            else { "An error was reported; private command detail withheld." };
+        return Some(message.into());
+    }
+    if line.contains("warning:") { return Some("A build warning was reported; private detail withheld.".into()); }
+    None
+}
+
+fn observe_output(app: &AppHandle, job: &mut Job, line: &str) {
+    if matches!(&job.stage, JobStage::WifiBuild(_)) {
+        if let Some(name) = wireless::artifact_name(line) { job.artifact = Some(name); }
+    }
+    if matches!(&job.stage, JobStage::WifiInstall { .. }) &&
+        (line.trim().ends_with("Stage: InstallComplete") || line.trim().ends_with("Installation succeed.")) {
+        job.install_confirmed = true;
+    }
+    if let Some(value) = safe_progress(line) {
+        if job.last_log.as_ref() != Some(&value) {
+            emit_log(app, &value);
+            job.last_log = Some(value);
+        }
+    }
+}
+fn drain_output(app: &AppHandle, job: &mut Job, exited: bool) {
+    for _ in 0..256 {
+        let next = if exited { job.output.recv_timeout(Duration::from_millis(8)).ok() } else { job.output.try_recv().ok() };
+        match next { Some(line) => observe_output(app, job, &line), None => break }
+    }
+}
+fn command_failed(app: &AppHandle, message: &str) {
+    emit_status(app, "failed"); emit_log(app, message);
+}
+
 fn deployment_monitor(app: AppHandle, shared: SharedState) {
     thread::spawn(move || loop {
         let Ok(mut session) = shared.0.lock() else { return; };
         let Some(job) = session.job.as_mut() else { return; };
+        drain_output(&app, job, false);
         match job.child.try_wait() {
-            Ok(None) => { drop(session); thread::sleep(Duration::from_millis(150)); }
+            Ok(None) => {
+                if job.started.elapsed() > job.timeout() {
+                    let _ = job.child.kill(); let _ = job.child.wait();
+                    session.job = None;
+                    command_failed(&app, "Command timed out. Check connection and setup before retrying. WSL children may need separate cleanup.");
+                    return;
+                }
+                drop(session); thread::sleep(Duration::from_millis(100));
+            }
             Ok(Some(exit)) => {
-                let was_cancelled = job.cancelled;
-                let build_only=job.build_only;
-                session.job = None;
-                if was_cancelled {
+                let Some(mut job) = session.job.take() else { return; };
+                drain_output(&app, &mut job, true);
+                if job.cancelled {
                     emit_status(&app, "cancelled");
-                    emit_log(&app, "Local run command ended. XDev did not verify that the iPhone app or any WSL child processes stopped.");
-                } else if exit.success() {
-                    emit_status(&app, "completed");
-                    emit_log(&app, if build_only {"Build-only command completed successfully; no phone deployment requested."}else{"xtool dev exited successfully. Confirm the application opened on the iPhone."});
-                } else {
-                    emit_status(&app, "failed");
-                    emit_log(&app, &format!("xtool dev failed (exit code {}). Use your local terminal to inspect the full output privately.", exit.code().map_or_else(|| "unknown".to_string(), |code| code.to_string())));
+                    emit_log(&app, "Local command ended. XDev did not verify that the iPhone app or any WSL child processes stopped.");
+                    return;
+                }
+                if !exit.success() {
+                    let message = if matches!(&job.stage, JobStage::WifiLaunch) {
+                        "Application installed, but automatic launch failed. Open the installed app on the iPhone."
+                    } else { "Development command failed. Inspect in-app progress, connection and setup. Private raw output is withheld." };
+                    command_failed(&app, message);
+                    return;
+                }
+                match job.stage {
+                    JobStage::Build => {
+                        emit_status(&app, "completed");
+                        emit_log(&app, "Build-only command completed successfully; no phone deployment requested.");
+                    }
+                    JobStage::UsbRun => {
+                        emit_status(&app, "completed");
+                        emit_log(&app, "xtool dev exited successfully. Confirm the application opened on the iPhone.");
+                    }
+                    JobStage::WifiBuild(target) => {
+                        let artifact = session.root.as_deref().and_then(|root| job.artifact.as_deref()
+                            .and_then(|name| wireless::artifact_path(root, name)));
+                        let Some(artifact) = artifact else {
+                            command_failed(&app, "Build succeeded, but the reported signed IPA could not be verified in the project xtool directory. Nothing was installed.");
+                            return;
+                        };
+                        // Ensure the selected folder is still the same project before deployment.
+                        if session.launch_path.as_deref().and_then(|p| workspace::canonical_root(p).ok()).as_ref() != session.root.as_ref() {
+                            command_failed(&app, "Project location changed during the build. Open it again before deploying.");
+                            return;
+                        }
+                        let bundle_id = wireless::bundle_id(&artifact);
+                        let command = match target.install(&artifact) {
+                            Ok(command) => command,
+                            Err(_) => { command_failed(&app, "Signed IPA created, but the associated native Python device tools are unavailable. Check Setup."); return; }
+                        };
+                        match Job::start(command, JobStage::WifiInstall { target, bundle_id }) {
+                            Ok(next) => {
+                                emit_log(&app, "Signed IPA packaged. Installing through the selected Windows wireless connection…");
+                                session.job = Some(next);
+                                drop(session);
+                                continue;
+                            }
+                            Err(_) => {
+                                command_failed(&app, "Signed IPA created, but wireless installer could not start. Check native pymobiledevice3.");
+                                return;
+                            }
+                        }
+                    }
+                    JobStage::WifiInstall { target, bundle_id } => {
+                        if !job.install_confirmed {
+                            emit_status(&app, "completed");
+                            emit_log(&app, "Installer exited successfully. InstallComplete was not observed; verify the app on your iPhone.");
+                            return;
+                        }
+                        emit_log(&app, "Wireless installation completed successfully.");
+                        if let Some(id) = bundle_id {
+                            let command = match target.launch(&id) {
+                                Ok(command) => command,
+                                Err(_) => { command_failed(&app, "Application installed, but native launcher unavailable. Open the app manually."); return; }
+                            };
+                            match Job::start(command, JobStage::WifiLaunch) {
+                                Ok(next) => {
+                                    emit_log(&app, "Launching the installed application…");
+                                    session.job = Some(next);
+                                    drop(session);
+                                    continue;
+                                }
+                                Err(_) => { command_failed(&app, "Application installed, but launch command could not start. Open the app manually."); }
+                            }
+                        } else {
+                            emit_status(&app, "completed");
+                            emit_log(&app, "Installed successfully. Open the app on iPhone; the signed bundle's launch identifier could not be verified.");
+                        }
+                    }
+                    JobStage::WifiLaunch => {
+                        emit_status(&app, "completed");
+                        emit_log(&app, "Wireless install and launch commands succeeded. Confirm the app opens on the iPhone.");
+                    }
                 }
                 return;
             }
             Err(_) => {
-                let _ = job.child.kill();
+                let _ = job.child.kill(); let _ = job.child.wait();
                 session.job = None;
-                emit_status(&app, "failed");
-                emit_log(&app, "XDev could not monitor the local command. Inspect your WSL terminal before retrying.");
+                command_failed(&app, "XDev could not monitor the local command.");
                 return;
             }
         }
@@ -174,10 +347,15 @@ fn deployment_monitor(app: AppHandle, shared: SharedState) {
 }
 
 #[tauri::command]
-fn run(app: AppHandle, state: State<'_, SharedState>) -> Result<Outcome, String> { start_project(app,state,false) }
+fn run(app: AppHandle, state: State<'_, SharedState>, wireless: State<'_, wireless::WirelessState>) -> Result<Outcome, String> { start_project(app,state,JobStage::UsbRun,&wireless) }
 #[tauri::command]
-fn build_project(app:AppHandle,state:State<'_,SharedState>)->Result<Outcome,String>{start_project(app,state,true)}
-fn start_project(app:AppHandle,state:State<'_,SharedState>,build_only:bool)->Result<Outcome,String>{
+fn build_project(app:AppHandle,state:State<'_,SharedState>,wireless:State<'_,wireless::WirelessState>)->Result<Outcome,String>{start_project(app,state,JobStage::Build,&wireless)}
+#[tauri::command]
+fn run_wireless(app: AppHandle, state: State<'_, SharedState>, wireless: State<'_, wireless::WirelessState>) -> Result<Outcome,String> {
+    let target = wireless::connected_target(&wireless)?;
+    start_project(app,state,JobStage::WifiBuild(target),&wireless)
+}
+fn start_project(app:AppHandle,state:State<'_,SharedState>,stage:JobStage,wifi:&wireless::WirelessState)->Result<Outcome,String>{
     let mut session = state.0.lock().map_err(lock_error)?;
     if session.job.is_some() { return Ok(outcome(false, "A run command is already active.")); }
     let Some(root) = session.root.as_deref() else { return Ok(outcome(false, "Open a project folder first.")); };
@@ -188,23 +366,30 @@ fn start_project(app:AppHandle,state:State<'_,SharedState>,build_only:bool)->Res
     if workspace::confined_file(root, "Package.swift").is_err() || workspace::confined_file(root, "xtool.yml").is_err() {
         return Ok(outcome(false, "Choose an xtool project containing Package.swift and xtool.yml at its root."));
     }
-    // Native spawn: fixed command and argument array, no shell concatenation and no auth stdin.
-    let mut command = if build_only {xtool::project_command(path,true)?}else{xtool::deployment_command(path)?};
-    if let Ok(child) = command.spawn() {
-        session.job = Some(Job { child, cancelled: false, build_only });
+    if let JobStage::WifiBuild(ref target) = stage {
+        if wireless::connected_target(wifi).ok().as_ref() != Some(target) {
+            return Err("Wireless connection changed. Connect again before Run.".into());
+        }
+    } else { wireless::ready_for_other_run(wifi)?; }
+    let (command, message) = match &stage {
+        JobStage::Build => (xtool::project_command(path,true)?, "Started build-only command. No iPhone deployment requested."),
+        JobStage::UsbRun => (xtool::deployment_command(path)?, "Started USB Run. Connect and trust the iPhone."),
+        JobStage::WifiBuild(_) => (xtool::signed_ipa_command(path)?, "Started wireless Run: build, provision, sign and package IPA."),
+        _ => return Err("Invalid development stage.".into()),
+    };
+    if let Ok(job) = Job::start(command, stage) {
+        session.job = Some(job);
         emit_status(&app, "running");
-        emit_log(&app, if build_only {"Started xtool dev build. Raw compiler output is withheld; inspect the local terminal for detailed build diagnostics."}else{"Started xtool dev in the selected project. Connect and trust your iPhone; raw command output is withheld to protect credentials."});
+        emit_log(&app, message);
         let shared = state.inner().clone();
         drop(session);
         deployment_monitor(app, shared);
-        Ok(outcome(true, if build_only {"Build-only command started."}else{"Run command started; deployment is not yet verified."}))
+        Ok(outcome(true, "Development command started."))
     } else {
-        emit_status(&app, "failed");
-        emit_log(&app, "Could not start xtool dev. Verify WSL and xtool in your terminal, then try the setup check.");
-        Ok(outcome(false, "Could not start xtool dev."))
+        command_failed(&app, "Could not start xtool. Verify WSL and xtool in Setup.");
+        Ok(outcome(false, "Could not start xtool."))
     }
 }
-
 #[tauri::command]
 fn stop(state: State<'_, SharedState>) -> Result<Outcome, String> {
     let mut session = state.0.lock().map_err(lock_error)?;
@@ -230,15 +415,20 @@ async fn setup_check(state: State<'_, SharedState>) -> Result<Vec<Check>, String
             ("Swift SDK command", "swift", &["sdk", "list"], "SDK listing command succeeded; installed iOS SDK still needs verification.", "Configure the iOS SDK according to xtool documentation."),
             ("xtool CLI", "xtool", &["--help"], "xtool help command succeeded; signing setup is not inspected.", "Install or configure xtool in the Linux PATH manually."),
             ("USB mux", "usbmuxd", &["--help"], "USB mux command detected; device connection remains unverified.", "Install usbmuxd in your Linux distribution according to the xtool instructions."),
-            ("Device tools", "pymobiledevice3", &["--help"], "pymobiledevice3 help succeeded; mirroring has not been tested.", "Optional: install pymobiledevice3 separately to investigate device control."),
+            ("WSL device tools", "pymobiledevice3", &["--help"], "WSL pymobiledevice3 help succeeded.", "Optional WSL device tools; wireless deployment uses a separate Windows installation."),
         ];
         for (name, program, args, yes, no) in probes {
             results.push(check(name, host_ok && xtool::tool_probe(path.as_deref(), program, args), yes, no));
         }
         results.push(check("iOS SDK", host_ok && xtool::ios_sdk_present(path.as_deref()), "The documented darwin SDK identifier is listed; version compatibility and signing still require verification.", "The darwin SDK identifier was not detected. Verify the SDK in your terminal; XDev does not download the authenticated Xcode archive."));
-        if cfg!(windows) { results.push(check("USB passthrough", xtool::usbipd_probe(), "USBIPD list command succeeded; device attachment is not checked.", "Install or configure USBIPD using Microsoft’s instructions if using USB passthrough.")); }
-        results.push(check("iPhone deployment", false, "", "Requires an unlocked, trusted iPhone and a real deployment test. USB was demonstrated by the owner from the terminal."));
-        results.push(check("Wi-Fi and preview", false, "", "Experimental: discovery, wireless deployment, screen mirroring and touch control require manual tests."));
+        if cfg!(windows) {
+            results.push(check("USB passthrough", xtool::usbipd_probe(), "USBIPD list command succeeded; device attachment is not checked.", "Install or configure USBIPD using Microsoft’s instructions if using USB passthrough."));
+            results.push(check("Windows wireless tools", xtool::probe(wireless::pmd(&["--help"]), Duration::from_secs(8)),
+                "Native Windows pymobiledevice3 detected. Pairing and developer services are checked separately in Settings.",
+                "Install pymobiledevice3 in Windows, not only WSL, then refresh."));
+        }
+        results.push(check("iPhone deployment", false, "", "USB Hello World and the signed wireless IPA pipeline were demonstrated by the owner on real hardware. Retest GUI deployment."));
+        results.push(check("Wi-Fi and preview", false, "", "Windows wireless pairing, classic TCP tunnel, developer services, signed IPA upload and installation passed manually. Integrated workflow, userspace connection, preview and touch still need hardware tests."));
         results
     }).await.map_err(|_| "Setup check could not complete.".into())
 }
@@ -247,6 +437,7 @@ pub fn start() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(SharedState::default())
+        .manage(wireless::WirelessState::default())
         .manage(language_server::LspState::default())
         .setup(|app| {
             tauri::WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?
@@ -261,7 +452,7 @@ pub fn start() {
                 .build()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![choose_project, create_project, create_file, create_folder, delete_file, refresh_folders, refresh_files, read_file, save_file, run, build_project, stop, setup_check, marketplace::marketplace_search, device_lab::device_report, device_lab::device_switch, syntax_check::check_swift, language_server::lsp_start, language_server::lsp_send, language_server::lsp_poll, language_server::lsp_stop, scratch_run::run_swift_scratch, project_search::search_project, upstream::check_xtool_updates, setup_download::stage_xtool, formatter::format_swift])
+        .invoke_handler(tauri::generate_handler![choose_project, create_project, create_file, create_folder, delete_file, refresh_folders, refresh_files, read_file, save_file, run, run_wireless, build_project, stop, setup_check, marketplace::marketplace_search, marketplace::marketplace_details, marketplace::marketplace_download, device_lab::device_report, device_lab::device_switch, device_lab::device_share, wireless::wireless_status, wireless::wireless_discover, wireless::wireless_pair, wireless::wireless_connect, wireless::wireless_disconnect, windows_tools::install_device_tools, windows_tools::device_tools_status, syntax_check::check_swift, language_server::lsp_start, language_server::lsp_send, language_server::lsp_poll, language_server::lsp_stop, scratch_run::run_swift_scratch, project_search::search_project, upstream::check_xtool_updates, setup_download::stage_xtool, formatter::format_swift])
         .on_window_event(|window, event| {
             if window.label() == "main" && matches!(event, WindowEvent::Destroyed) {
                 language_server::stop_all(&window.state::<language_server::LspState>());
@@ -269,8 +460,21 @@ pub fn start() {
                 if let Ok(mut session) = shared.0.lock() {
                     if let Some(job) = session.job.as_mut() { let _ = job.child.kill(); job.cancelled = true; }
                 };
+                wireless::shutdown(&window.state::<wireless::WirelessState>());
             }
         })
         .run(tauri::generate_context!())
         .expect("XDev failed to initialize");
+}
+
+#[cfg(test)]
+mod deployment_output_tests {
+    use super::*;
+    #[test] fn progress_never_repeats_raw_identifiers_paths_or_diagnostic_text() {
+        assert_eq!(safe_progress("[Provisioning] 100%").as_deref(), Some("Provisioning: 100%"));
+        assert_eq!(safe_progress("2026 fake-host logger Stage: InstallComplete").as_deref(), Some("Installation: InstallComplete"));
+        assert_eq!(safe_progress("/private/name.swift:13:2: error: cannot find 'secret_name' in scope").as_deref(), Some("Compiler error: name or type not found in scope."));
+        assert!(safe_progress("token=private Apple ID").is_none());
+        assert!(safe_progress("[Signing] 99% secret").is_none());
+    }
 }

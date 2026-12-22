@@ -87,3 +87,8 @@ Author: ChatGPT · 22 December 2026. Active-file polling, focus/manual refresh, 
 
 ## 0.6.1 — Workspace, Marketplace & MCP Guide (candidate)
 Nested folders, confirmed file deletion, language icons, Open VSX read-only search with manual static snippet import, and an in-app MCP setup and tool reference. See [verification and test plan](docs/WORKSPACE-061.md). No new installer is claimed until Windows CI succeeds.
+
+## 0.8.0 — Wireless-first workspace (development candidate)
+Author: ChatGPT · 22 December 2026. Skips 0.7.0 by owner request. Includes the existing 0.6.1 work, central settings, persistent resizable panels, protected live progress, managed pairing/tunnel and signed wireless Run pipeline, USB share controls and pairing checks, optional isolated missing device CLI installation, and reviewed static Open VSX snippet installation. The owner had already completed the CLI wireless signed IPA installation on real hardware. New integrated GUI verification and installer availability are separate gates.
+
+[Technical notes and acceptance checklist](docs/XDEV-080.md) · [Real hardware baseline](docs/WIRELESS-BASELINE.md). No public release yet.

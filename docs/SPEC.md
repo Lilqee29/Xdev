@@ -71,3 +71,14 @@ See [Device Lab](DEVICE-LAB.md) for implemented scope and verification. USB owne
 
 ## 0.6.1 — Owner feedback
 Source implementation of hierarchical file explorer, confined folder creation and guarded file deletion, language icons, Open VSX metadata search, and copyable MCP setup guide. [Retest plan](WORKSPACE-061.md). Full VS Code extension execution, automated install, recursive deletion and native hardware validation remain open.
+
+## 0.8.0 — Wireless-first integration (owner approved)
+Skip 0.7.0. Preserve 0.6.1's project/editor/MCP functionality. See [owner-confirmed baseline](WIRELESS-BASELINE.md). The user explicitly approved implementation after the manual wireless installation succeeded.
+- [x] Record real hardware CLI pairing, developer tunnel, signed IPA and installation evidence with no private identifiers.
+- [x] Implement managed wireless pairing, discovery, connection, signed build and install. Native and real-device GUI verification separate.
+- [x] Central Settings / connection modes, resizable and collapsible workspace, protected operation progress.
+- [x] USB sharing controls with explicit consent and independent pairing/readiness checks.
+- [x] Compatible static snippet marketplace installation without external runtime code execution.
+- [ ] Full regression suite and native Windows CI installer (unsigned preview).
+- [ ] Physical GUI device test, sleep/reconnect test, clean setup and manual app launch.
+- [ ] 1.0: public release and professional README/screenshots after owner approval and successful acceptance tests.

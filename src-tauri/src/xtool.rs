@@ -62,6 +62,16 @@ fn wsl_command(target: Option<&WslTarget>, program: &str, args: &[&str], in_dire
 pub fn deployment_command(project: &Path) -> Result<Command, String> { project_command(project,false) }
 pub fn project_command(project: &Path, build_only:bool) -> Result<Command, String> {
     let args: &[&str]=if build_only {&["dev","build"]} else {&["dev"]};
+    project_with_args(project, args)
+}
+
+// The owner-proven Wi-Fi path intentionally separates signing/packaging from
+// native Windows deployment; xtool never has to reach USB for this operation.
+pub fn signed_ipa_command(project: &Path) -> Result<Command, String> {
+    project_with_args(project, &["dev","build","--sign","--ipa"])
+}
+
+fn project_with_args(project: &Path, args: &[&str]) -> Result<Command, String> {
     if cfg!(windows) {
         let target = wsl_target(project.to_str().ok_or("Unsupported project path.")?)?;
         Ok(wsl_command(Some(&target), "xtool", args, true))

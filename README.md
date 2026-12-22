@@ -6,6 +6,8 @@ Native iOS development on Windows, powered by your existing Swift + xtool enviro
 ## Start here
 - [Download XDev 0.5.0 Windows x64 installer ZIP (developer preview)](https://github.com/Lilqee29/Xdev/actions/runs/51047829101/artifacts/17542609120)
 - [Preview the new Midnight workspace and onboarding](docs/MIDNIGHT-UPDATE.md)
+- [0.8.0 settings, wireless development & acceptance checklist](docs/XDEV-080.md)
+- [0.8.0 hardware baseline and wireless workflow](docs/WIRELESS-BASELINE.md)
 - [0.6.1 Workspace, Marketplace & MCP guide](docs/WORKSPACE-061.md)
 - [0.6.0 Device Lab and retest checklist](docs/DEVICE-LAB.md)
 - [Release notes and download status](RELEASES.md)
@@ -15,7 +17,7 @@ Native iOS development on Windows, powered by your existing Swift + xtool enviro
 - [Manual hardware tests](docs/TEST.md)
 - [Browser demo verification and screenshots](docs/BROWSER-SMOKE.md)
 
-The original goal is to create an editor that can build and install iOS apps on real devices without a Mac. XDev starts with an original Tauri + Rust desktop shell and a separate VS Code extension scaffold. The owner has reported that their USB-connected Hello World already builds and launches using xtool. Wireless deployment, touch control, and the standalone build itself must be validated separately.
+The original goal is to create an editor that can build and install iOS apps on real devices without a Mac. XDev starts with an original Tauri + Rust desktop shell and a separate VS Code extension scaffold. The owner has reported that their USB-connected Hello World already builds and launches using xtool. The owner also completed the wireless pairing, signed IPA build and wireless installation workflow on real hardware via the command line. The integrated desktop workflow, launch, reconnection and touch control must be validated separately.
 
 ## Run the desktop preview
 Requirements: Windows 10/11, WebView2, Node.js 24, Rust stable and Visual Studio C++ Build Tools (for compiling from source). Follow the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). An existing WSL environment with xtool and Swift is required for hardware Run. In a terminal at the repo root:
