@@ -83,3 +83,24 @@ Stop after three attempts at the same failure and add the redacted problem to `d
 - [ ] Test dirty tabs and read-only split; project build saves active and other dirty tabs before execution. Search and navigate to match.
 - [ ] Run a trusted standalone Swift scratch print script in default WSL. Check stdout, failure, timeout and output limits; verify no secrets or untrusted code are entered. The script runs with user permissions, not sandboxed.
 - [ ] Confirm native previous 0.3.0 project creation and syntax check compile, installation and iPhone Run.
+
+## 0.5.0 Windows + WSL + MCP QA observations (2026-12-22)
+
+### Installer & baseline
+- [x] Obtained `XDev_0.5.0_x64-setup.exe` from GitHub Actions run `51047829101` (5,837,771 bytes, SHA-256 `B7BEEF77BAE9135F5BDA9D1F3BF7C7586DEA10F3BA7E5B39E25DFAB169087208`), installed per-user (`AppData\Local\XDev\xdev.exe`), and launched cleanly.
+- [x] Live `xdev-mcp 0.2.0` stdio QA (`M01`–`M13`) passed all 13 checks after resolving the WSL `swift` path issue below, including `xtool dev build` (`Build complete! (24.61 secs)`).
+
+### Challenges encountered & fixes
+1. **`wsl.exe --exec swift` failed with `swiftly` shim**:
+   - *Symptom*: Interactive WSL showed Swift 6.4.3 (`darwin` SDK) and `xtool 1.26.0`, but XDev Setup flagged **Swift CLI**, **Swift SDK command**, and **iOS SDK** as missing (`execvpe(swift) failed`, then `Could not load swiftly's configuration file at ~/.local/share/swiftly/config.json`).
+   - *Cause*: `wsl.exe --exec` skips interactive shell startup (`~/.bashrc` / `/opt/swiftly/env.sh`), so `PATH` and `SWIFTLY_HOME_DIR=/opt/swiftly` were unset.
+   - *Fix*: Symlinked the toolchain binaries directly into `/usr/local/bin`:
+     `sudo ln -sf /opt/swiftly/toolchains/6.4.3/usr/bin/swift /usr/local/bin/swift` (and `swiftc`, `sourcekit-lsp`).
+   - *Open follow-up*: Consider documenting `swiftly` direct-toolchain symlinking in XDev's Setup guidance.
+2. **Plain folder vs. xtool project (`Choose an xtool project containing Package.swift and xtool.yml at its root`)**:
+   - *Symptom*: Opening a plain folder containing only `NewFile.swift` allows syntax checks/scratch runs, but **Run project** / **Build** rejects it.
+   - *Fix*: Use **New project** (or add `Package.swift`, `xtool.yml`, and `Sources/<Name>/...`). After scaffolding `XDevQATest`, `xtool dev build` compiled `XDevQATest.app` in 23.71s.
+3. **Optional tools (`usbmuxd` / `pymobiledevice3`)**:
+   - *Observed*: `USB passthrough` (USBIPD) and `xtool` detected; `USB mux` (`usbmuxd`) and `Device tools` (`pymobiledevice3`, `V01`: `available: false`) were not detected.
+4. **Still pending physical iPhone verification**:
+   - [ ] Desktop **Run project** (`D03`), tap interaction (`D04`), USB unplug recovery (`D07`), MCP `xdev_run` (`D08`), and screenshot/mirroring (`V02`–`V09`).
