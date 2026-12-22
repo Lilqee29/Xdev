@@ -5,6 +5,8 @@ const MAX_ENTRIES: usize = 10_000;
 
 fn safe_component(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
+    let device=lower.split('.').next().unwrap_or_default();
+    if matches!(device,"con"|"prn"|"aux"|"nul"|"com1"|"com2"|"com3"|"com4"|"com5"|"com6"|"com7"|"com8"|"com9"|"lpt1"|"lpt2"|"lpt3"|"lpt4"|"lpt5"|"lpt6"|"lpt7"|"lpt8"|"lpt9"){return false;}
     !name.is_empty() && !name.starts_with('.') && !name.contains(['\\', ':'])
         && !name.chars().any(|c| c.is_control())
         && !name.ends_with(['.', ' '])
@@ -111,6 +113,22 @@ pub fn save_text(root: &Path, relative: &str, content: &str) -> Result<(), Strin
     file.sync_all().map_err(|_| "Cannot flush project file.".to_owned())
 }
 
+// New files are restricted to existing, non-linked directories in the opened project.
+pub fn create_text(root:&Path,relative:&str)->Result<(),String>{
+    let parts:Vec<_>=relative.split('/').collect();
+    if parts.len()>25 || !parts.iter().all(|p|safe_component(p)) || !parts.last().is_some_and(|p|editable(p)) {return Err("Choose a supported relative source filename.".into());}
+    let mut parent=root.to_path_buf();
+    for part in &parts[..parts.len()-1] {
+        parent.push(part);
+        let meta=fs::symlink_metadata(&parent).map_err(|_|"Parent folder does not exist.")?;
+        if is_link(&meta)||!meta.is_dir(){return Err("Linked or invalid parent folder.".into());}
+    }
+    let parent=parent.canonicalize().map_err(|_|"Cannot resolve parent folder.")?;
+    if !parent.starts_with(root){return Err("File must be inside the open project.".into());}
+    fs::OpenOptions::new().write(true).create_new(true).open(parent.join(parts[parts.len()-1])).map_err(|_|"Could not create file. It may already exist or be inaccessible.")?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -128,6 +146,16 @@ mod tests {
         for path in ["../escape.swift", "/etc/passwd", "Sources\\App.swift", "Sources/App.swift:alt", ".env"] {
             assert!(confined_file(&root, path).is_err());
         }
+    }
+    #[test]
+    fn new_file_confined_and_no_overwrite(){
+        let t=tempfile::tempdir().unwrap();let root=canonical_root(t.path()).unwrap();
+        fs::create_dir(root.join("Sources")).unwrap();
+        create_text(&root,"Sources/New.swift").unwrap();
+        assert!(create_text(&root,"Sources/New.swift").is_err());
+        assert!(create_text(&root,"../New.swift").is_err());
+        assert!(create_text(&root,"missing/New.swift").is_err());
+        assert!(create_text(&root,"secrets.json").is_err());
     }
     #[cfg(unix)]
     #[test]

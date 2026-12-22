@@ -69,3 +69,10 @@ Stop after three attempts at the same failure and add the redacted problem to `d
 - [ ] Open a valid Swift file in the existing project using Swift 6+ in WSL. Format, undo and redo. Save, reopen and confirm exact formatted content.
 - [ ] Try an invalid Swift file or unavailable formatter. Ensure source is not overwritten; disable format-on-save to save unformatted code.
 - [ ] Format JSON/JS/TS/HTML/CSS, test custom tab size and format-on-save, then test on real hardware as described above.
+
+## 0.3.0 native owner check
+- [ ] Create a new named SwiftUI project in a chosen Windows or WSL folder. Verify the four generated files. Attempt same name again; confirm refusal and original files unchanged.
+- [ ] Create Sources/<name>/NewFile.swift, edit/save, reopen. Confirm duplicate and traversal paths fail; no external file modified.
+- [ ] Create a scratch Swift file. Check a valid expression and an invalid one, then fix and recheck. Confirm line/column navigation, no file writes, default WSL target. Close scratch; memory-only content is lost.
+- [ ] Build only the starter using the owner's working WSL environment (confirm no device deployment). Then test regular Run on a trusted device.
+- [ ] Verify TypeScript type errors and JSON syntax errors live in Problems. Confirm native 0.2.0 formatting, settings migration, onboarding and extension behavior still work.

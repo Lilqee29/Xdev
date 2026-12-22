@@ -64,3 +64,8 @@ No background installations or cloud account sign-in. [Design and updater notes]
 - Import compatible VS Code JSONC settings, snippet JSON and static VSIX snippet contributions; manage imported packs without executing external extension code.
 - More supported source file types, persistent editor settings, no Electron.
 - [Documentation](docs/EDITOR-INTEROP.md) · [Windows build status](https://github.com/Lilqee29/Xdev/actions). The previous verified installer remains 0.1.2 until 0.2.0 CI succeeds.
+
+0.2.0 Windows artifact verified: [installer ZIP](https://github.com/Lilqee29/Xdev/actions/runs/51034248833/artifacts/17536378828), 5,744,697 bytes, SHA-256 `328676dad74d1e6641e01a54b905103f7104c94208d6c0ae29de0bebee61ce26`.
+
+## 0.3.0 — Ink workspace and diagnostics
+Original near-black interface, native project and file creation, temporary scratch files, Problems panel, Monaco/JSON checks, native Swift syntax parsing, and build-only action. [Workspace guide](docs/INK-WORKSPACE.md). Native Swift and physical-device tests remain outstanding; installer status is tracked in Actions.

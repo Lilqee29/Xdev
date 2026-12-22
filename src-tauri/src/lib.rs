@@ -3,6 +3,8 @@ mod xtool;
 mod upstream;
 mod setup_download;
 mod formatter;
+mod project_create;
+mod syntax_check;
 
 use serde::Serialize;
 use std::{path::PathBuf, process::Child, sync::{Arc, Mutex}, thread, time::Duration};
@@ -17,7 +19,7 @@ struct Session {
     launch_path: Option<PathBuf>,
     job: Option<Job>,
 }
-struct Job { child: Child, cancelled: bool }
+struct Job { child: Child, cancelled: bool, build_only: bool }
 
 #[derive(Serialize)]
 struct Project { root: String, files: Vec<String> }
@@ -47,6 +49,34 @@ async fn choose_project(app: AppHandle, state: State<'_, SharedState>) -> Result
     session.root = Some(root);
     session.launch_path = Some(path);
     Ok(Some(Project { root: display, files }))
+}
+
+#[tauri::command]
+async fn create_project(app:AppHandle,state:State<'_,SharedState>,name:String)->Result<Option<Project>,String>{
+    if !project_create::valid_name(&name){return Err("Use a valid project name.".into());}
+    if state.0.lock().map_err(lock_error)?.job.is_some(){return Err("Finish the active command first.".into());}
+    let selected=tauri::async_runtime::spawn_blocking(move||app.dialog().file().blocking_pick_folder()).await.map_err(|_|"Folder dialog failed.")?;
+    let Some(selected)=selected else{return Ok(None);};
+    let parent=selected.into_path().map_err(|_|"Choose a local folder.")?;
+    let mut session=state.0.lock().map_err(lock_error)?;
+    if session.job.is_some(){return Err("Finish the active command first.".into());}
+    let path=project_create::create(&parent,&name)?;
+    // Preserve the user's original path representation for WSL translation.
+    let launch=parent.join(&name);
+    let root=workspace::canonical_root(&path)?;
+    let files=workspace::list_files(&root);
+    session.root=Some(root);session.launch_path=Some(launch.clone());
+    Ok(Some(Project{root:launch.to_string_lossy().to_string(),files}))
+}
+#[tauri::command]
+fn create_file(state:State<'_,SharedState>,path:String)->Result<Vec<String>,String>{
+    let session=state.0.lock().map_err(lock_error)?;
+    if session.job.is_some(){return Err("Finish the active command first.".into());}
+    let root=session.root.as_deref().ok_or("Open a project first.")?;
+    let launch=session.launch_path.as_deref().ok_or("Open a project again.")?;
+    if workspace::canonical_root(launch)?!=root{return Err("Project directory changed.".into());}
+    workspace::create_text(root,&path)?;
+    Ok(workspace::list_files(root))
 }
 
 #[tauri::command]
@@ -80,13 +110,14 @@ fn deployment_monitor(app: AppHandle, shared: SharedState) {
             Ok(None) => { drop(session); thread::sleep(Duration::from_millis(150)); }
             Ok(Some(exit)) => {
                 let was_cancelled = job.cancelled;
+                let build_only=job.build_only;
                 session.job = None;
                 if was_cancelled {
                     emit_status(&app, "cancelled");
                     emit_log(&app, "Local run command ended. XDev did not verify that the iPhone app or any WSL child processes stopped.");
                 } else if exit.success() {
                     emit_status(&app, "completed");
-                    emit_log(&app, "xtool dev exited successfully. Confirm the application opened on the iPhone.");
+                    emit_log(&app, if build_only {"Build-only command completed successfully; no phone deployment requested."}else{"xtool dev exited successfully. Confirm the application opened on the iPhone."});
                 } else {
                     emit_status(&app, "failed");
                     emit_log(&app, &format!("xtool dev failed (exit code {}). Use your local terminal to inspect the full output privately.", exit.code().map_or_else(|| "unknown".to_string(), |code| code.to_string())));
@@ -105,7 +136,10 @@ fn deployment_monitor(app: AppHandle, shared: SharedState) {
 }
 
 #[tauri::command]
-fn run(app: AppHandle, state: State<'_, SharedState>) -> Result<Outcome, String> {
+fn run(app: AppHandle, state: State<'_, SharedState>) -> Result<Outcome, String> { start_project(app,state,false) }
+#[tauri::command]
+fn build_project(app:AppHandle,state:State<'_,SharedState>)->Result<Outcome,String>{start_project(app,state,true)}
+fn start_project(app:AppHandle,state:State<'_,SharedState>,build_only:bool)->Result<Outcome,String>{
     let mut session = state.0.lock().map_err(lock_error)?;
     if session.job.is_some() { return Ok(outcome(false, "A run command is already active.")); }
     let Some(root) = session.root.as_deref() else { return Ok(outcome(false, "Open a project folder first.")); };
@@ -117,15 +151,15 @@ fn run(app: AppHandle, state: State<'_, SharedState>) -> Result<Outcome, String>
         return Ok(outcome(false, "Choose an xtool project containing Package.swift and xtool.yml at its root."));
     }
     // Native spawn: fixed command and argument array, no shell concatenation and no auth stdin.
-    let mut command = xtool::deployment_command(path)?;
+    let mut command = if build_only {xtool::project_command(path,true)?}else{xtool::deployment_command(path)?};
     if let Ok(child) = command.spawn() {
-        session.job = Some(Job { child, cancelled: false });
+        session.job = Some(Job { child, cancelled: false, build_only });
         emit_status(&app, "running");
-        emit_log(&app, "Started xtool dev in the selected project. Connect and trust your iPhone; raw command output is withheld to protect credentials.");
+        emit_log(&app, if build_only {"Started xtool dev build. Raw compiler output is withheld; inspect the local terminal for detailed build diagnostics."}else{"Started xtool dev in the selected project. Connect and trust your iPhone; raw command output is withheld to protect credentials."});
         let shared = state.inner().clone();
         drop(session);
         deployment_monitor(app, shared);
-        Ok(outcome(true, "Run command started; deployment is not yet verified."))
+        Ok(outcome(true, if build_only {"Build-only command started."}else{"Run command started; deployment is not yet verified."}))
     } else {
         emit_status(&app, "failed");
         emit_log(&app, "Could not start xtool dev. Verify WSL and xtool in your terminal, then try the setup check.");
@@ -188,7 +222,7 @@ pub fn start() {
                 .build()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![choose_project, refresh_files, read_file, save_file, run, stop, setup_check, upstream::check_xtool_updates, setup_download::stage_xtool, formatter::format_swift])
+        .invoke_handler(tauri::generate_handler![choose_project, create_project, create_file, refresh_files, read_file, save_file, run, build_project, stop, setup_check, syntax_check::check_swift, upstream::check_xtool_updates, setup_download::stage_xtool, formatter::format_swift])
         .on_window_event(|window, event| {
             if window.label() == "main" && matches!(event, WindowEvent::Destroyed) {
                 let shared = window.state::<SharedState>();

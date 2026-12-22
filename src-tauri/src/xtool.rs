@@ -59,13 +59,15 @@ fn wsl_command(target: Option<&WslTarget>, program: &str, args: &[&str], in_dire
     quiet(command)
 }
 
-pub fn deployment_command(project: &Path) -> Result<Command, String> {
+pub fn deployment_command(project: &Path) -> Result<Command, String> { project_command(project,false) }
+pub fn project_command(project: &Path, build_only:bool) -> Result<Command, String> {
+    let args: &[&str]=if build_only {&["dev","build"]} else {&["dev"]};
     if cfg!(windows) {
         let target = wsl_target(project.to_str().ok_or("Unsupported project path.")?)?;
-        Ok(wsl_command(Some(&target), "xtool", &["dev"], true))
+        Ok(wsl_command(Some(&target), "xtool", args, true))
     } else if cfg!(target_os = "linux") {
         let mut command = Command::new("xtool");
-        command.arg("dev").current_dir(project);
+        command.args(args).current_dir(project);
         Ok(quiet(command))
     } else {
         Err("This preview supports Windows with WSL and Linux.".into())

@@ -37,3 +37,9 @@ Full Swift LSP, diagnostics and navigation, app process termination on iPhone, n
 
 ## 0.2.0 compatibility expansion
 Editor document formatting and explicit user-file imports of supported VS Code settings and static snippets are implemented. The native runtime is not a VS Code extension host. See [EDITOR-INTEROP.md](EDITOR-INTEROP.md) for precise support and trust boundaries.
+
+## 0.3.0 — Ink workspace and diagnostics
+- [x] Near-black original editor theme, simplified welcome and optional panels.
+- [x] Project, confined new file, and scratch workspace creation.
+- [x] Problems panel with live Monaco diagnostics, explicit JSON/TS/JS and Swift syntax checks, build-only action.
+- [ ] Native Windows creation, Swift parser and build-only real toolchain verification. Full Swift LSP and runtime scratch execution remain separate.
