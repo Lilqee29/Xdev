@@ -23,3 +23,8 @@ Owner explicitly asked to avoid Electron and reuse open-source projects. The des
 - Two root JavaScript config tests passed. License notice generation passed; the package includes original dependency notices and Monaco third-party notices. No external device utility, SDK, or GPL code was bundled.
 - Browser smoke test attempted with the local Chromium wrapper; actual Chromium binary absent, so no UI screenshot/interactive runtime validation was possible here. Frontend compile/build is not a GUI runtime test.
 - Windows workflow will build and publish an unsigned NSIS prerelease only after successful TypeScript, extension, Rust and packaging steps. The owner's hardware test is required even if CI creates the installer.
+
+## Release permission boundary
+The complete desktop source was committed to main (`083c7d9`). The initial workflow proposal with automatic release publication and persistent `contents: write` was rejected by the safety reviewer. The replacement workflow has only `contents: read`, builds on its own workflow-file changes or manual dispatch, and uploads an Actions artifact. Publishing to GitHub Releases is a separate owner-approved step.
+
+Build-only CI accepted and run started: https://github.com/Lilqee29/Xdev/actions/runs/50936947356 (workflow commit `a1614ca`). At this log entry the job is in progress, not successful yet. Download the installer from its Artifacts section if all steps pass.

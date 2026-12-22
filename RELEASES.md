@@ -11,4 +11,4 @@ The owner has previously verified USB Hello World using xtool directly. This des
 
 [Releases](https://github.com/Lilqee29/Xdev/releases) · [Build runs](https://github.com/Lilqee29/Xdev/actions)
 
-Windows installers are unsigned developer previews. Verify origin before installation. If no installer is available, check the build status or build from source according to README. Actual installer installation and device operations still require manual testing.
+The build-only workflow uploads an installer artifact on success. A public GitHub Release requires a separate publishing step. Windows installers are unsigned developer previews. Verify origin before installation. If no installer is available, check the build status or build from source according to README. Actual installer installation and device operations still require manual testing.

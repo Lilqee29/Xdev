@@ -30,7 +30,7 @@ To package a Windows NSIS installer:
 npm run dist:win
 ```
 
-The target is `src-tauri/target/release/bundle/nsis/`. GitHub Actions also builds the Windows installer and publishes a prerelease if successful. Artifacts are unsigned; check [Releases](https://github.com/Lilqee29/Xdev/releases) and [Actions](https://github.com/Lilqee29/Xdev/actions) for verified availability.
+The target is `src-tauri/target/release/bundle/nsis/`. GitHub Actions is configured to build the Windows installer and upload an Actions artifact if successful; publishing a GitHub Release is a separate approval step. Artifacts are unsigned; check [Releases](https://github.com/Lilqee29/Xdev/releases) and [Actions](https://github.com/Lilqee29/Xdev/actions) for verified availability.
 
 ## Structure
 - `src/`: React, TypeScript, Monaco Editor (no CDN).
