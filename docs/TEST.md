@@ -113,7 +113,7 @@ Stop after three attempts at the same failure and add the redacted problem to `d
 5. **USBIPD + iOS 27.2.1 physical device deployment findings (`D03` / `D08`)**:
    - *USB drops (`Disconnected` after ~10s)*: `scripts/usb-setup.ps1` detected `BUSID 1-7` (`05ac:12a8`) dropping from `Attached` back to `Shared`/`Disconnected` between runs.
    - *Stale `usbmuxd` socket (`LockdownClient.Error.muxError`)*: Running `xtool dev` in WSL after USB re-attachment failed with `Error: LockdownClient.Error.muxError` until `usbipd detach` + `usbipd attach` refreshed `usbmuxd`.
-   - *Post-connect `opTimeout` (`xtool dev` exit code 1)*: After cycling `usbipd detach`/`attach` (`usbmuxd` PID `7423`), `xtool dev` built (`1.67 secs`), unpacked, prepared, provisioned, signed, packaged, and reached `[Connecting] 100%`, then failed with `Error: opTimeout`.
+   - *Post-connect `opTimeout` on unplug (`D07`)*: After cycling `usbipd` (`usbmuxd` PID `7423`), `xtool dev` built (`1.67 secs`), unpacked, prepared, provisioned, signed, packaged, and reached `[Connecting] 100%`; when the phone was physically unplugged, `xtool dev` exited `1` with `Error: opTimeout`.
    - *False-positive diagnostic on `[Provisioning]` progress*: `parseBuildDiagnostics` in `mcp/src/parsers.ts` matched `[Provisioning] 0%..100%` progress lines as signing errors.
    - *Simplified solutions needed for next release*:
      1. **One-click USB Connect / Reset / Watchdog inside XDev Setup**: Integrate `usbipd list` → `attach` → `detach` (revert) + drop-timer and `LockdownClient.Error.muxError` auto-refresh directly into the XDev UI instead of manual PowerShell/WSL steps.
