@@ -110,5 +110,14 @@ Stop after three attempts at the same failure and add the redacted problem to `d
    - *Observed limitation — `xdev_lsp_hover` & `xdev_lsp_definition` returned `result: null`*: Because `querySourceKitLsp` spawns a fresh one-shot `sourcekit-lsp` process per call and queries immediately after `didOpen`, background indexing / BSP warm-up has not completed yet.
    - *Observed limitation — `xdev_list_files` includes `xtool/*.app/Info.plist`*: After `xtool dev build` writes `xtool/XDevQATest.app/`, `xtool` is not in `SKIPPED_DIRS`, so `xtool/XDevQATest.app/Info.plist` appears in project file listings.
    - *Observed — `xdev_screenshot` (`V02`)*: Returned `isError: true` with actionable guidance because `pymobiledevice3` is not installed (`available: false`, `host: "none"`).
-5. **Still pending physical iPhone verification**:
+5. **USBIPD + iOS 27.2.1 physical device deployment findings (`D03` / `D08`)**:
+   - *USB drops (`Disconnected` after ~10s)*: `scripts/usb-setup.ps1` detected `BUSID 1-7` (`05ac:12a8`) dropping from `Attached` back to `Shared`/`Disconnected` between runs.
+   - *Stale `usbmuxd` socket (`LockdownClient.Error.muxError`)*: Running `xtool dev` in WSL after USB re-attachment failed with `Error: LockdownClient.Error.muxError` until `usbipd detach` + `usbipd attach` refreshed `usbmuxd`.
+   - *Post-connect `opTimeout` (`xtool dev` exit code 1)*: After cycling `usbipd detach`/`attach` (`usbmuxd` PID `7423`), `xtool dev` built (`1.67 secs`), unpacked, prepared, provisioned, signed, packaged, and reached `[Connecting] 100%`, then failed with `Error: opTimeout`.
+   - *False-positive diagnostic on `[Provisioning]` progress*: `parseBuildDiagnostics` in `mcp/src/parsers.ts` matched `[Provisioning] 0%..100%` progress lines as signing errors.
+   - *Simplified solutions needed for next release*:
+     1. **One-click USB Connect / Reset / Watchdog inside XDev Setup**: Integrate `usbipd list` → `attach` → `detach` (revert) + drop-timer and `LockdownClient.Error.muxError` auto-refresh directly into the XDev UI instead of manual PowerShell/WSL steps.
+     2. **Clearer `opTimeout` & `muxError` guidance**: Detect `opTimeout` / `muxError` in both XDev and `xdev-mcp` and show a single-click "Refresh USB & Retry" action; ignore `[Provisioning] ...%` progress lines in `parseBuildDiagnostics`.
+     3. **Document `swiftly` direct-toolchain symlinks** in XDev Setup so `wsl.exe --exec swift` works out of the box.
+6. **Still pending physical iPhone verification**:
    - [ ] Desktop **Run project** (`D03`), tap interaction (`D04`), USB unplug recovery (`D07`), MCP `xdev_run` (`D08`), and screenshot/mirroring (`V02`–`V09`).
