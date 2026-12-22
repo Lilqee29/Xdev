@@ -10,7 +10,7 @@ import {
   Settings2, Smartphone, Square, Terminal, Wifi, X, Puzzle, UserRound, RefreshCw,
 } from 'lucide-react';
 
-import { Extensions, useSwiftSnippetProvider } from './Extensions';
+import { Extensions, useSwiftSnippetProvider } from './ExtensionManager';
 import { extensionEditorOptions } from './extensions.mjs';
 import { Profile } from './Profile';
 import { loadPreferences, savePreferences, type Preferences } from './preferences';
