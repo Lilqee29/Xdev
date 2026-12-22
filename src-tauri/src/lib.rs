@@ -1,5 +1,7 @@
 mod workspace;
 mod xtool;
+mod upstream;
+mod setup_download;
 
 use serde::Serialize;
 use std::{path::PathBuf, process::Child, sync::{Arc, Mutex}, thread, time::Duration};
@@ -150,15 +152,18 @@ async fn setup_check(state: State<'_, SharedState>) -> Result<Vec<Check>, String
     tauri::async_runtime::spawn_blocking(move || {
         let host_ok = if cfg!(windows) { xtool::wsl_probe() } else { cfg!(target_os = "linux") };
         let mut results = vec![check("Host environment", host_ok, "WSL status command succeeded (or Linux native).", "Install WSL and configure a Linux distribution manually.")];
-        let probes: [(&str, &str, &[&str], &str, &str); 4] = [
+        let probes: [(&str, &str, &[&str], &str, &str); 5] = [
             ("Swift CLI", "swift", &["--version"], "Swift version command succeeded.", "Install Swift in your chosen Linux distribution."),
             ("Swift SDK command", "swift", &["sdk", "list"], "SDK listing command succeeded; installed iOS SDK still needs verification.", "Configure the iOS SDK according to xtool documentation."),
             ("xtool CLI", "xtool", &["--help"], "xtool help command succeeded; signing setup is not inspected.", "Install or configure xtool in the Linux PATH manually."),
+            ("USB mux", "usbmuxd", &["--help"], "USB mux command detected; device connection remains unverified.", "Install usbmuxd in your Linux distribution according to the xtool instructions."),
             ("Device tools", "pymobiledevice3", &["--help"], "pymobiledevice3 help succeeded; mirroring has not been tested.", "Optional: install pymobiledevice3 separately to investigate device control."),
         ];
         for (name, program, args, yes, no) in probes {
             results.push(check(name, host_ok && xtool::tool_probe(path.as_deref(), program, args), yes, no));
         }
+        results.push(check("iOS SDK", host_ok && xtool::ios_sdk_present(path.as_deref()), "The documented darwin SDK identifier is listed; version compatibility and signing still require verification.", "The darwin SDK identifier was not detected. Verify the SDK in your terminal; XDev does not download the authenticated Xcode archive."));
+        if cfg!(windows) { results.push(check("USB passthrough", xtool::usbipd_probe(), "USBIPD list command succeeded; device attachment is not checked.", "Install or configure USBIPD using Microsoft’s instructions if using USB passthrough.")); }
         results.push(check("iPhone deployment", false, "", "Requires an unlocked, trusted iPhone and a real deployment test. USB was demonstrated by the owner from the terminal."));
         results.push(check("Wi-Fi and preview", false, "", "Experimental: discovery, wireless deployment, screen mirroring and touch control require manual tests."));
         results
@@ -182,7 +187,7 @@ pub fn start() {
                 .build()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![choose_project, refresh_files, read_file, save_file, run, stop, setup_check])
+        .invoke_handler(tauri::generate_handler![choose_project, refresh_files, read_file, save_file, run, stop, setup_check, upstream::check_xtool_updates, setup_download::stage_xtool])
         .on_window_event(|window, event| {
             if window.label() == "main" && matches!(event, WindowEvent::Destroyed) {
                 let shared = window.state::<SharedState>();

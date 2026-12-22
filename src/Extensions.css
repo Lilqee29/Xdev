@@ -1,18 +1,22 @@
 .extension-toolbar {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-.extension-search {flex:1;min-width:160px;margin:0;padding:10px 12px}
-.extension-filters {display:flex;gap:3px;align-items:center;background:var(--side);border:1px solid var(--line);border-radius:8px;padding:3px}
-.extension-filters .button {font-size:12px;padding:5px 9px;min-height:30px}
-.extension-list {display:grid;grid-template-columns:1fr;gap:10px}
-.extension-card {display:flex;align-items:flex-start;gap:14px;padding:17px}
-.extension-icon {display:grid;place-items:center;flex:none;width:44px;height:44px;background:#233a37;color:var(--accent);border:1px solid #395c53;border-radius:10px}
+.extension-search {flex:1;min-width:160px;margin:0;padding:10px 12px;background:var(--input)}
+.extension-filters {display:flex;gap:3px;align-items:center;background:var(--side);border:1px solid var(--line);border-radius:7px;padding:3px}
+.extension-filters .button {font-size:12px;padding:5px 9px;min-height:29px}
+.extension-filters .button.primary {background:var(--selected);color:var(--accent);border-color:#345a78}
+.extension-list {display:grid;grid-template-columns:1fr;gap:0;border-block:1px solid var(--line)}
+.extension-list .extension-card {display:flex;align-items:flex-start;gap:14px;padding:20px 4px;box-shadow:none;background:transparent;border:0;border-radius:0}
+.extension-list .extension-card+.extension-card{border-top:1px solid var(--line)}
+.extension-icon {display:grid;place-items:center;flex:none;width:43px;height:43px;background:#1a3046;color:var(--accent);border:1px solid #2f4c67;border-radius:9px}
 .extension-body {flex:1;min-width:0}
 .extension-title {display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline}
-.extension-title h2 {margin:0;font-size:15px;line-height:1.35;font-weight:650}
+.extension-title h2 {margin:0;font-size:15px;line-height:1.35;font-weight:610}
 .extension-body p {margin:5px 0;line-height:1.5}
 .extension-detail {color:var(--muted);font-size:11px;line-height:1.5;display:block}
 .extension-action {display:flex;flex-direction:column;align-items:flex-end;gap:7px;flex:none}
 .extension-action .button {min-width:78px;font-size:12px;padding:7px 10px}
-.extension-empty {text-align:center;padding:35px;color:var(--muted)}
+.extension-action .button.primary {background:var(--selected);border-color:#345a78;color:var(--accent)}
+.extension-action .button.primary:hover:not(:disabled){background:#264763}
+.extension-list .extension-empty {text-align:center;padding:35px;color:var(--muted);background:transparent;border:0}
 .extension-empty h2 {font-size:17px;color:var(--text);margin:9px 0}
 .extension-empty .button {margin-top:9px}
-@media (max-width:620px) {.extension-card{flex-wrap:wrap;gap:10px;padding:13px}.extension-body{flex:1 1 calc(100% - 60px)}.extension-action{flex:1;flex-direction:row;align-items:center;justify-content:flex-end}.extension-toolbar{gap:8px}}
+@media (max-width:620px) {.extension-list .extension-card{flex-wrap:wrap;gap:10px;padding:13px 2px}.extension-body{flex:1 1 calc(100% - 60px)}.extension-action{flex:1;flex-direction:row;align-items:center;justify-content:flex-end}.extension-toolbar{gap:8px}}

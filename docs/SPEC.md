@@ -27,3 +27,10 @@ Full Swift LSP, diagnostics and navigation, app process termination on iPhone, n
 - [x] Quick file open and project refresh.
 - [ ] Verify native installer and persisted preferences on the owner's Windows PC; run physical deployment test.
 - [ ] Design external extension sandbox and account synchronization separately before implementation.
+
+## 0.1.2 — Midnight workspace and upstream updates (owner requested)
+- [x] Original dark navy/ice-blue visual direction and more spacious design; preserve workspace functionality.
+- [ ] Verify native xtool release checker (fixed official GitHub API, offline failure, local version and release comparison) on the installed Windows app.
+- [ ] Real iPhone test, wireless deployment and screen control remain separate gates.
+- [x] First-run setup wizard and safe detection of existing prerequisites; native folder selection and checksum-verified xtool staging.
+- [ ] Native Windows first-run onboarding/download/skip flow verified with a clean and already configured WSL environment; explicit user activation of downloaded CLI and signing setup remain manual.

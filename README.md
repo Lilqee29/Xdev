@@ -4,7 +4,8 @@ Native iOS development on Windows, powered by your existing Swift + xtool enviro
 **Early developer preview — not a finished replacement for an IDE.**
 
 ## Start here
-- [Download XDev 0.1.0 Windows x64 installer ZIP (developer preview)](https://github.com/Lilqee29/Xdev/actions/runs/50937743740/artifacts/17496761804)
+- [Download XDev 0.1.1 Windows x64 installer ZIP (older design, developer preview)](https://github.com/Lilqee29/Xdev/actions/runs/50942906134/artifacts/17498689974)
+- [Preview the new Midnight workspace and onboarding](docs/MIDNIGHT-UPDATE.md)
 - [Release notes and download status](RELEASES.md)
 - [Development log](docs/PROGRESS.md)
 - [Technical specification](docs/SPEC.md)
@@ -45,3 +46,6 @@ Built by Qoyum and ChatGPT collaborators. No Apple, VS Code or other product bra
 
 ### Personal workspace (0.1.1)
 Open **Profile** to customize your local display alias and editor, **Extensions** to toggle bundled snippets and editor tools, and Ctrl+P to quickly switch files. See [the update notes](docs/PROFILE-UPDATE.md). Signing accounts are managed outside XDev; local preferences are not a cloud account or secure credential store.
+
+### Midnight workspace (0.1.2)
+A redesigned navy-and-ice-blue interface with a dedicated xtool **Updates** page. Upstream monitoring is read-only: it does not install release binaries, modify your WSL environment, or access authentication. See [the design and updater notes](docs/MIDNIGHT-UPDATE.md).

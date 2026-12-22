@@ -1,4 +1,4 @@
-use std::{path::Path, process::{Command, Stdio}, time::{Duration, Instant}, thread};
+use std::{io::Read, path::Path, process::{Command, Stdio}, sync::mpsc, time::{Duration, Instant}, thread};
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct WslTarget {
@@ -84,6 +84,46 @@ pub fn tool_probe(project: Option<&Path>, program: &str, args: &[&str]) -> bool 
     probe(command, Duration::from_secs(8))
 }
 
+// Only return a boolean for the documented darwin SDK identifier. Do not retain or log the SDK list.
+fn contains_darwin_sdk(bytes: &[u8]) -> bool {
+    bytes.len() <= 4096 && std::str::from_utf8(bytes).ok().is_some_and(|text| text.lines().any(|line| line.trim() == "darwin"))
+}
+
+pub fn ios_sdk_present(project: Option<&Path>) -> bool {
+    let mut command = if cfg!(windows) {
+        let target = project.and_then(Path::to_str).and_then(|p| wsl_target(p).ok());
+        wsl_command(target.as_ref(), "swift", &["sdk", "list"], false)
+    } else {
+        let mut cmd = Command::new("swift");
+        cmd.args(["sdk", "list"]);
+        quiet(cmd)
+    };
+    command.stdout(Stdio::piped());
+    let Ok(mut child) = command.spawn() else { return false; };
+    let Some(stdout) = child.stdout.take() else { let _ = child.kill(); let _ = child.wait(); return false; };
+    let (sender, receiver) = mpsc::sync_channel(1);
+    thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let matched = stdout.take(4097).read_to_end(&mut bytes).is_ok() && contains_darwin_sdk(&bytes);
+        let _ = sender.send(matched);
+    });
+    let started = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(exit)) => return exit.success() && receiver.recv_timeout(Duration::from_secs(1)).unwrap_or(false),
+            Err(_) => { let _ = child.kill(); let _ = child.wait(); return false; }
+            Ok(None) if started.elapsed() >= Duration::from_secs(8) => { let _ = child.kill(); let _ = child.wait(); return false; }
+            Ok(None) => thread::sleep(Duration::from_millis(100)),
+        }
+    }
+}
+
+pub fn usbipd_probe() -> bool {
+    let mut command = Command::new("usbipd.exe");
+    command.arg("list");
+    probe(quiet(command), Duration::from_secs(8))
+}
+
 pub fn wsl_probe() -> bool {
     let mut command = Command::new("wsl.exe");
     command.arg("--status");
@@ -106,6 +146,12 @@ pub fn probe(mut command: Command, timeout: Duration) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn detects_only_documented_sdk_identifier() {
+        assert!(contains_darwin_sdk(b"other-sdk\ndarwin\n"));
+        assert!(!contains_darwin_sdk(b"not-darwin\n"));
+        assert!(!contains_darwin_sdk(&vec![b'x';4097]));
+    }
     #[test]
     fn windows_drive_and_wsl_unc_mapping() {
         assert_eq!(wsl_target(r"C:\My project").unwrap(), WslTarget { distribution: None, directory: r"C:\My project".into() });

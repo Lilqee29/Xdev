@@ -56,3 +56,10 @@ This is not yet a substitute for USB. Test only after the wired baseline is heal
 | Wireless viewer/input | Pending | — | Owner |
 
 Stop after three attempts at the same failure and add the redacted problem to `docs/BLOCKED.md` before proceeding. No authentication prompts or high-risk device/system changes should be automated.
+
+## 0.1.2 native onboarding and release monitor
+- [ ] Launch fresh XDev: Setup opens and scans. Confirm no download prompt when a working xtool command is detected. Confirm the documented darwin SDK check is accurate for your toolchain.
+- [ ] In a separate WSL environment without xtool, test download into a user-owned folder; verify the AppImage checksum, progress, cancel-folder behavior, repeat-stage skip, and refusal to overwrite a conflicting file. This is staging, not installation.
+- [ ] Follow the official manual activation instructions if required; rescan the relevant WSL distribution. Do not send Apple credentials, signing data or SDK archive to XDev.
+- [ ] Test Updates online/offline and check version against official release notes. Toggle monitoring; close the page to stop it. No software update should be installed by monitoring.
+- [ ] Finish setup and restart the app. Verify onboarding completion, profile and extension preferences persist.

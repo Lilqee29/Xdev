@@ -42,3 +42,15 @@ CI: success, 3 Rust tests, 5 JavaScript tests, browser demo smoke-tested separat
 Windows build for v0.1.1: [run 50942565908](https://github.com/Lilqee29/Xdev/actions/runs/50942565908). At the time this note was written, CI was in progress; the artifact will appear in the run only if Windows tests and NSIS packaging succeed.
 
 First 0.1.1 Windows attempt failed during frontend bundling because of a case-insensitive module resolution collision. Component renamed and regression coverage added; build retry required. The 0.1.0 installer remains available.
+
+[0.1.1 corrected Windows retry — run 50942906134](https://github.com/Lilqee29/Xdev/actions/runs/50942906134). The corrected Linux production build and browser smoke passed. Check this run for the new installer artifact after Windows CI succeeds.
+
+## 0.1.2 — Midnight workspace (source update)
+
+- Original deep navy and light-blue visual redesign with more spacious layouts.
+- Dedicated read-only xtool GitHub release monitor, local version comparison when available, optional periodic checks while the page is open.
+- Keeps existing profile, editor preferences, built-in extensions and Quick Open.
+
+No background installations or cloud account sign-in. [Design and updater notes](docs/MIDNIGHT-UPDATE.md). Windows build status will be tracked below; no installer is claimed until CI confirms success.
+
+0.1.1 corrected build **succeeded**, including Rust tests and NSIS packaging. [Download the verified 0.1.1 Windows installer ZIP](https://github.com/Lilqee29/Xdev/actions/runs/50942906134/artifacts/17498689974) (4,721,678 bytes, unsigned preview). This is the older design. 0.1.2 adds first-run onboarding, detects existing tools, skips working xtool, and stages a checksum-verified stable AppImage into your selected folder with live progress. The user still activates it in WSL and handles signing/SDK prerequisites manually.
