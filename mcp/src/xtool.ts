@@ -303,8 +303,8 @@ export async function checkDeviceTool(): Promise<DeviceStatusResult> {
 
   const listSpec: CommandSpec =
     hostMode === 'wsl'
-      ? buildWslCommand('pymobiledevice3', ['usbmux', 'list', '--no-color'])
-      : { command: 'pymobiledevice3', args: ['usbmux', 'list', '--no-color'] };
+      ? buildWslCommand('pymobiledevice3', ['usbmux', 'list'])
+      : { command: 'pymobiledevice3', args: ['usbmux', 'list'] };
 
   const listRes = await runProcess(listSpec, { timeoutMs: 8000, maxOutputBytes: 131_072 });
   const devices = listRes.ok ? parseConnectedDevices(listRes.stdout) : [];
