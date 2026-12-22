@@ -1,5 +1,5 @@
 name: Windows preview
-# Revision 6: editor interoperability 0.2.0.
+# Revision 7: Ink workspace and diagnostics 0.3.0.
 on:
   push:
     branches: [main]
