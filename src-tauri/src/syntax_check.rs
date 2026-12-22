@@ -45,7 +45,7 @@ pub(crate) async fn check_swift(state:tauri::State<'_,crate::SharedState>,conten
         let path=state.0.lock().map_err(crate::lock_error)?.launch_path.clone().ok_or("Open a project first.")?;
         crate::xtool::wsl_target(path.to_str().ok_or("Unsupported project path.")?)?.distribution
     }else{None};
-    tauri::async_runtime::spawn_blocking(move||run(content,distro)).await.map_err(|_|"Syntax check could not complete.".into())?
+    tauri::async_runtime::spawn_blocking(move||run(content,distro)).await.map_err(|_|"Syntax check could not complete.".to_owned())?
 }
 #[cfg(test)]
 mod tests{

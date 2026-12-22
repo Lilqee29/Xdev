@@ -76,3 +76,10 @@ Stop after three attempts at the same failure and add the redacted problem to `d
 - [ ] Create a scratch Swift file. Check a valid expression and an invalid one, then fix and recheck. Confirm line/column navigation, no file writes, default WSL target. Close scratch; memory-only content is lost.
 - [ ] Build only the starter using the owner's working WSL environment (confirm no device deployment). Then test regular Run on a trusted device.
 - [ ] Verify TypeScript type errors and JSON syntax errors live in Problems. Confirm native 0.2.0 formatting, settings migration, onboarding and extension behavior still work.
+
+## 0.4.0 hardware/toolchain checks
+- [ ] Open a trusted xtool project (existing BSP config if applicable); Connect SourceKit. Test real Swift completion, hover, type errors, definitions and references, including after unsaved text changes. Disconnect and switch projects; confirm no old results leak.
+- [ ] Try a known working project with iOS imports, verify actual SDK/build flags, index and version; do not assume SwiftUI availability on Linux.
+- [ ] Test dirty tabs and read-only split; project build saves active and other dirty tabs before execution. Search and navigate to match.
+- [ ] Run a trusted standalone Swift scratch print script in default WSL. Check stdout, failure, timeout and output limits; verify no secrets or untrusted code are entered. The script runs with user permissions, not sandboxed.
+- [ ] Confirm native previous 0.3.0 project creation and syntax check compile, installation and iPhone Run.

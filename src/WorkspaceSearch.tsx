@@ -1,0 +1,9 @@
+import {useEffect,useRef,useState} from 'react';
+import {Search,X} from 'lucide-react';
+import type {SearchHit} from './workspaceTools';
+export function WorkspaceSearch({onSearch,onSelect,onClose}:{onSearch:(query:string)=>Promise<{hits:SearchHit[];limited:boolean}>;onSelect:(hit:SearchHit)=>void;onClose:()=>void}){
+ const [query,setQuery]=useState(''),[results,setResults]=useState<SearchHit[]>([]),[busy,setBusy]=useState(false),[message,setMessage]=useState('Search is literal and case-sensitive.');const input=useRef<HTMLInputElement>(null),alive=useRef(true);
+ useEffect(()=>{alive.current=true;input.current?.focus();return()=>{alive.current=false;};},[]);
+ const submit=async()=>{if(!query.trim()||busy)return;setBusy(true);try{const r=await onSearch(query);if(alive.current){setResults(r.hits);setMessage(r.hits.length+' matches'+(r.limited?' · search limit reached':'')+'.');}}catch{if(alive.current)setMessage('Search could not complete.');}finally{if(alive.current)setBusy(false);}};
+ return <div className="create-overlay" onKeyDown={e=>{if(e.key==='Escape')onClose();}}><section className="create-dialog workspace-search" role="dialog" aria-modal="true" aria-label="Search project"><div className="create-heading"><Search size={19}/><h2>Search project</h2><button className="icon-btn" aria-label="Close search" onClick={onClose}><X size={18}/></button></div><form className="project-search-form" onSubmit={e=>{e.preventDefault();void submit();}}><input ref={input} aria-label="Search text" value={query} onChange={e=>setQuery(e.target.value)} maxLength={256}/><button className="button primary" disabled={!query.trim()||busy}>{busy?'Searching…':'Search'}</button></form><p role="status">{message}</p><div className="search-results">{results.map((r,i)=><button className="search-result" key={i} onClick={()=>onSelect(r)}><span>{r.path}</span><small>{r.line}:{r.column}</small></button>)}</div></section></div>;
+}

@@ -69,3 +69,8 @@ No background installations or cloud account sign-in. [Design and updater notes]
 
 ## 0.3.0 — Ink workspace and diagnostics
 Original near-black interface, native project and file creation, temporary scratch files, Problems panel, Monaco/JSON checks, native Swift syntax parsing, and build-only action. [Workspace guide](docs/INK-WORKSPACE.md). Native Swift and physical-device tests remain outstanding; installer status is tracked in Actions.
+
+0.3.0 Windows run 51036897248 failed during Rust compilation due to ambiguous error conversion; no 0.3.0 artifact was produced. Fixed the reported expression in 0.4.0. Latest verified installer remains 0.2.0.
+
+## 0.4.0 — Swift development engine
+Opt-in WSL SourceKit-LSP, completion, hover, semantic markers, project-local navigation, retained tabs, read-only reference split, bounded project search, and trusted local Swift scratch execution. [Engine guide](docs/SWIFT-ENGINE.md). Windows build status is separately tracked in Actions.

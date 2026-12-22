@@ -55,3 +55,6 @@ Format Swift via Swift 6+ in WSL, or JSON, JS, TS, HTML and CSS via Monaco. Impo
 
 ### Ink workspace (0.3.0 source)
 Create a SwiftUI starter or new source file, open an in-memory scratch workspace, use the Problems panel and Check Code, or build without deploying to a phone. [Workspace guide](docs/INK-WORKSPACE.md).
+
+### Swift intelligence (0.4.0 source)
+Connect SourceKit-LSP for a trusted SwiftPM project in WSL, with completion, hover, semantic diagnostics and local navigation. Multiple tabs, reference split, bounded project search, and explicit trusted scratch script execution. [Swift engine guide](docs/SWIFT-ENGINE.md). Real WSL/iOS compatibility and installer require native verification.

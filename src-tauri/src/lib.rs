@@ -5,6 +5,9 @@ mod setup_download;
 mod formatter;
 mod project_create;
 mod syntax_check;
+mod language_server;
+mod scratch_run;
+mod project_search;
 
 use serde::Serialize;
 use std::{path::PathBuf, process::Child, sync::{Arc, Mutex}, thread, time::Duration};
@@ -33,7 +36,7 @@ fn emit_log(app: &AppHandle, value: &str) { let _ = app.emit_to("main", "xdev-lo
 fn lock_error<T>(_: std::sync::PoisonError<T>) -> String { "XDev session unavailable; restart the application.".into() }
 
 #[tauri::command]
-async fn choose_project(app: AppHandle, state: State<'_, SharedState>) -> Result<Option<Project>, String> {
+async fn choose_project(app: AppHandle, state: State<'_, SharedState>, lsp:State<'_,language_server::LspState>) -> Result<Option<Project>, String> {
     if state.0.lock().map_err(lock_error)?.job.is_some() {
         return Err("Cancel or finish the active command before changing projects.".into());
     }
@@ -46,13 +49,14 @@ async fn choose_project(app: AppHandle, state: State<'_, SharedState>) -> Result
     let display = path.to_string_lossy().to_string();
     let mut session = state.0.lock().map_err(lock_error)?;
     if session.job.is_some() { return Err("Command started while choosing a folder; please try again after it completes.".into()); }
+    language_server::stop_all(&lsp);
     session.root = Some(root);
     session.launch_path = Some(path);
     Ok(Some(Project { root: display, files }))
 }
 
 #[tauri::command]
-async fn create_project(app:AppHandle,state:State<'_,SharedState>,name:String)->Result<Option<Project>,String>{
+async fn create_project(app:AppHandle,state:State<'_,SharedState>,lsp:State<'_,language_server::LspState>,name:String)->Result<Option<Project>,String>{
     if !project_create::valid_name(&name){return Err("Use a valid project name.".into());}
     if state.0.lock().map_err(lock_error)?.job.is_some(){return Err("Finish the active command first.".into());}
     let selected=tauri::async_runtime::spawn_blocking(move||app.dialog().file().blocking_pick_folder()).await.map_err(|_|"Folder dialog failed.")?;
@@ -65,6 +69,7 @@ async fn create_project(app:AppHandle,state:State<'_,SharedState>,name:String)->
     let launch=parent.join(&name);
     let root=workspace::canonical_root(&path)?;
     let files=workspace::list_files(&root);
+    language_server::stop_all(&lsp);
     session.root=Some(root);session.launch_path=Some(launch.clone());
     Ok(Some(Project{root:launch.to_string_lossy().to_string(),files}))
 }
@@ -209,6 +214,7 @@ pub fn start() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(SharedState::default())
+        .manage(language_server::LspState::default())
         .setup(|app| {
             tauri::WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?
                 .on_navigation(|url| {
@@ -222,9 +228,10 @@ pub fn start() {
                 .build()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![choose_project, create_project, create_file, refresh_files, read_file, save_file, run, build_project, stop, setup_check, syntax_check::check_swift, upstream::check_xtool_updates, setup_download::stage_xtool, formatter::format_swift])
+        .invoke_handler(tauri::generate_handler![choose_project, create_project, create_file, refresh_files, read_file, save_file, run, build_project, stop, setup_check, syntax_check::check_swift, language_server::lsp_start, language_server::lsp_send, language_server::lsp_poll, language_server::lsp_stop, scratch_run::run_swift_scratch, project_search::search_project, upstream::check_xtool_updates, setup_download::stage_xtool, formatter::format_swift])
         .on_window_event(|window, event| {
             if window.label() == "main" && matches!(event, WindowEvent::Destroyed) {
+                language_server::stop_all(&window.state::<language_server::LspState>());
                 let shared = window.state::<SharedState>();
                 if let Ok(mut session) = shared.0.lock() {
                     if let Some(job) = session.job.as_mut() { let _ = job.child.kill(); job.cancelled = true; }

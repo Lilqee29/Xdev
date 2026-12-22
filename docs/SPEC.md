@@ -43,3 +43,9 @@ Editor document formatting and explicit user-file imports of supported VS Code s
 - [x] Project, confined new file, and scratch workspace creation.
 - [x] Problems panel with live Monaco diagnostics, explicit JSON/TS/JS and Swift syntax checks, build-only action.
 - [ ] Native Windows creation, Swift parser and build-only real toolchain verification. Full Swift LSP and runtime scratch execution remain separate.
+
+## 0.4.0 — Swift development engine
+- [x] Opt-in scoped native SourceKit-LSP bridge, completion, hover, diagnostics, project-local definition/references.
+- [x] Multi-file in-memory tabs, read-only reference split, project search, trusted standalone Swift scratch execution.
+- [x] Protocol/unit and mocked-native renderer tests.
+- [ ] Native Windows compilation and WSL SourceKit/BSP and scratch execution validation; actual device tests, writable split, full terminal and crash recovery remain separate.

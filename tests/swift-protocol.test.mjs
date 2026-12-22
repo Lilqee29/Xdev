@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {documentUri,pathFromUri,fullRange,diagnostics,completions,locations,hoverText} from '../src/swiftProtocol.ts';
+import {searchBuffers} from '../src/workspaceTools.ts';
+const root='file:///mnt/c/My%20Project';
+const files=['Sources/My App.swift','Sources/Other.swift'];
+test('WSL URI roundtrip and restricted navigation',()=>{assert.equal(documentUri(root,files[0]),root+'/Sources/My%20App.swift');assert.equal(pathFromUri(root,documentUri(root,files[0]),files),files[0]);assert.equal(pathFromUri(root,'file:///etc/Other.swift',files),null);assert.throws(()=>documentUri(root,'../Other.swift'));});
+test('LSP positions use UTF-16 including emoji and CRLF',()=>assert.deepEqual(fullRange('a\r\n😀b'),{start:{line:0,character:0},end:{line:1,character:3}}));
+test('diagnostic ranges validate and completions never execute commands',()=>{const r={start:{line:0,character:1},end:{line:0,character:3}};assert.equal(diagnostics([{range:r,message:'type error',severity:1},{range:{start:{line:-1,character:0}},message:'bad'}]).length,1);const c=completions({items:[{label:'hello',insertText:'hello($1)',insertTextFormat:2},{label:'command',command:{command:'danger'}},{label:'edit',additionalTextEdits:[]}]});assert.equal(c.length,1);assert.equal(c[0].snippet,true);assert.equal(locations(root,[{uri:documentUri(root,files[0]),range:r},{uri:'file:///etc/other.swift',range:r}],files).length,1);assert.equal(hoverText({contents:{kind:'markdown',value:'Swift'}}),'Swift');});
+test('search returns UTF-16 positions and caps result count',()=>{const map=new Map([['A.swift',{source:'😀hello hello\nhello',saved:''}]]);assert.deepEqual(searchBuffers(map,'hello',2),[{path:'A.swift',line:1,column:3},{path:'A.swift',line:1,column:9}]);});
