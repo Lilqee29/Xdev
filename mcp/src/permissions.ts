@@ -1,4 +1,4 @@
-export type SensitiveAction = 'write' | 'build' | 'deploy' | 'capture';
+export type SensitiveAction = 'write' | 'build' | 'deploy' | 'capture' | 'usb';
 export type PermissionPolicy = 'require-approval' | 'allow';
 
 export interface ApprovalCheckInput {

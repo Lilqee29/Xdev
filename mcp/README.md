@@ -20,6 +20,9 @@ Standalone Model Context Protocol (MCP) server that gives AI agents controlled a
 | Build/Run | `xdev_job_status` | Poll status, actionable diagnostics, and redacted log tail | Read-only |
 | Build/Run | `xdev_cancel_job` | Cancel the running `xtool` job and clean up its process tree | Destructive |
 | Device | `xdev_device_status` | Check `pymobiledevice3` and detect connected iPhones (redacted) | Read-only |
+| Device | `xdev_usb_list` | List Windows USBIPD devices and highlight Apple iPhones | Read-only |
+| Device | `xdev_usb_attach` | Attach a USBIPD device (by BUSID) to WSL and verify `lsusb` + `usbmuxd` | Required |
+| Device | `xdev_usb_detach` | Revert/detach a USBIPD device from WSL back to Windows | Required |
 | Device | `xdev_screenshot` | Capture a PNG into the approved screenshot dir and return native MCP image content | Required |
 | LSP | `xdev_lsp_definition` | Project-scoped SourceKit-LSP `textDocument/definition` | Read-only |
 | LSP | `xdev_lsp_hover` | Project-scoped SourceKit-LSP `textDocument/hover` | Read-only |

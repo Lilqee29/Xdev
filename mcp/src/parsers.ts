@@ -123,9 +123,38 @@ export function parseWslTarget(projectPath: string): WslTarget {
 export function sanitizeLogLine(line: string): string {
   return line
     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[redacted-email]')
+    .replace(/\b[0-9a-fA-F]{8}-[0-9a-fA-F]{16}\b/g, '[redacted-udid]')
     .replace(/\b[0-9a-fA-F]{24,}\b/g, '[redacted-id]')
     .replace(/(token|password|secret|appleid|2fa)\s*[:=]\s*\S+/gi, '$1=[redacted]')
     .slice(0, 500);
+}
+
+export interface UsbipdDevice {
+  busId: string;
+  vidPid: string;
+  name: string;
+  state: 'Not shared' | 'Shared' | 'Attached';
+  isApple: boolean;
+}
+
+/**
+ * Parse `usbipd list` output into structured device entries.
+ */
+export function parseUsbipdList(output: string): UsbipdDevice[] {
+  const devices: UsbipdDevice[] = [];
+  for (const line of output.split(/\r?\n/)) {
+    const match = line.match(
+      /^\s*(\d+-\d+)\s+([0-9a-fA-F]{4}:[0-9a-fA-F]{4})\s+(.+?)\s+(Not shared|Shared|Attached)\s*$/,
+    );
+    if (!match) continue;
+    const busId = match[1]!;
+    const vidPid = match[2]!.toLowerCase();
+    const name = match[3]!.trim();
+    const state = match[4] as UsbipdDevice['state'];
+    const isApple = vidPid.startsWith('05ac:') || /iphone|ipad|apple/i.test(name);
+    devices.push({ busId, vidPid, name, state, isApple });
+  }
+  return devices;
 }
 
 export interface BuildDiagnostic {

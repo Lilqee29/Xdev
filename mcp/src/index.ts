@@ -17,11 +17,14 @@ import {
   writeProjectFile,
 } from './workspace.js';
 import {
+  attachUsbDevice,
   captureDeviceScreenshot,
   checkDeviceTool,
   checkSetup,
   checkSwiftSyntax,
+  detachUsbDevice,
   formatSwiftSource,
+  listUsbDevices,
   XtoolJobManager,
 } from './xtool.js';
 
@@ -392,6 +395,62 @@ server.tool(
   async () => {
     const result = await checkDeviceTool();
     return structuredResult({ ...result });
+  },
+);
+
+server.tool(
+  'xdev_usb_list',
+  'List Windows USBIPD devices and highlight connected Apple/iPhone devices (BUSID, VID:PID, State).',
+  {},
+  { readOnlyHint: true, idempotentHint: true },
+  async () => {
+    const result = await listUsbDevices();
+    return structuredResult({ ...result }, !result.ok);
+  },
+);
+
+server.tool(
+  'xdev_usb_attach',
+  'Attach a USBIPD device (by BUSID) to WSL and verify lsusb + usbmuxd with full logs. Requires approval.',
+  {
+    busId: z.string().regex(/^\d+-\d+$/).describe('USBIPD BUSID (e.g. 1-7) from xdev_usb_list.'),
+    distribution: z.string().optional().describe('Optional WSL distribution name.'),
+    approved: z.boolean().optional().describe('Explicit user approval flag for attaching USB device to WSL.'),
+  },
+  { destructiveHint: false, idempotentHint: true },
+  async ({ busId, distribution, approved }) => {
+    try {
+      const gate = await checkSensitivePermission('usb', `attach USB BUSID ${busId} to WSL`, approved);
+      if (!gate.allowed) {
+        return structuredResult({ ok: false, approvalRequired: true, error: gate.reason }, true);
+      }
+      const result = await attachUsbDevice(busId, distribution);
+      return structuredResult({ ...result }, !result.ok);
+    } catch (err) {
+      return structuredResult({ ok: false, error: errorMessage(err) }, true);
+    }
+  },
+);
+
+server.tool(
+  'xdev_usb_detach',
+  'Revert/detach a USBIPD device (by BUSID) from WSL back to Windows. Requires approval.',
+  {
+    busId: z.string().regex(/^\d+-\d+$/).describe('USBIPD BUSID (e.g. 1-7) to detach.'),
+    approved: z.boolean().optional().describe('Explicit user approval flag for detaching USB device from WSL.'),
+  },
+  { destructiveHint: true, idempotentHint: true },
+  async ({ busId, approved }) => {
+    try {
+      const gate = await checkSensitivePermission('usb', `detach USB BUSID ${busId} from WSL`, approved);
+      if (!gate.allowed) {
+        return structuredResult({ ok: false, approvalRequired: true, error: gate.reason }, true);
+      }
+      const result = await detachUsbDevice(busId);
+      return structuredResult({ ...result }, !result.ok);
+    } catch (err) {
+      return structuredResult({ ok: false, error: errorMessage(err) }, true);
+    }
   },
 );
 

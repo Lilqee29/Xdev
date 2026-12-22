@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   containsDarwinSdk,
   parseSwiftDiagnostics,
+  parseUsbipdList,
   parseWslTarget,
   sanitizeLogLine,
 } from '../dist/parsers.js';
@@ -59,13 +60,34 @@ test('parseWslTarget handles Windows drive paths, UNC extended paths, and WSL UN
   assert.throws(() => parseWslTarget('relative/path'));
 });
 
-test('sanitizeLogLine redacts emails, long hex IDs, and credential pairs', () => {
-  const line = 'User dev@example.com device 00008120001A2B3C4D5E6F78 token=abc12345';
+test('sanitizeLogLine redacts emails, long hex IDs, hyphenated UDIDs, and credential pairs', () => {
+  const line = 'User dev@example.com udid 00008110-000C70A62281401E device 00008120001A2B3C4D5E6F78 token=abc12345';
   const clean = sanitizeLogLine(line);
   assert.ok(!clean.includes('dev@example.com'));
+  assert.ok(!clean.includes('00008110-000C70A62281401E'));
   assert.ok(!clean.includes('00008120001A2B3C4D5E6F78'));
   assert.ok(!clean.includes('abc12345'));
   assert.ok(clean.includes('[redacted-email]'));
+  assert.ok(clean.includes('[redacted-udid]'));
   assert.ok(clean.includes('[redacted-id]'));
   assert.ok(clean.includes('token=[redacted]'));
+});
+
+test('parseUsbipdList extracts BUSID, VID:PID, state, and Apple flag', () => {
+  const sample = [
+    'Connected:',
+    'BUSID  VID:PID    DEVICE                                                        STATE',
+    '1-7    05ac:12a8  iPhone (Composite Parent)                                     Attached',
+    '1-9    0a12:0001  Generic Bluetooth Radio                                       Not shared',
+  ].join('\n');
+  const devices = parseUsbipdList(sample);
+  assert.equal(devices.length, 2);
+  assert.deepEqual(devices[0], {
+    busId: '1-7',
+    vidPid: '05ac:12a8',
+    name: 'iPhone (Composite Parent)',
+    state: 'Attached',
+    isApple: true,
+  });
+  assert.equal(devices[1]?.isApple, false);
 });

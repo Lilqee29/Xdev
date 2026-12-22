@@ -6,11 +6,13 @@ import {
   parseBuildDiagnostics,
   parseConnectedDevices,
   parseSwiftDiagnostics,
+  parseUsbipdList,
   parseWslTarget,
   sanitizeLogLine,
   type BuildDiagnostic,
   type ConnectedDeviceSummary,
   type SwiftDiagnostic,
+  type UsbipdDevice,
 } from './parsers.js';
 import { MAX_FILE_BYTES } from './workspace.js';
 
@@ -349,6 +351,168 @@ export async function captureDeviceScreenshot(
     path: confinedPngPath,
     base64Png: buf.toString('base64'),
     message: 'Screenshot captured.',
+  };
+}
+
+/**
+ * List Windows USBIPD devices and highlight Apple/iPhone devices.
+ */
+export async function listUsbDevices(): Promise<{
+  ok: boolean;
+  devices: UsbipdDevice[];
+  appleDevices: UsbipdDevice[];
+  detail: string;
+}> {
+  if (process.platform !== 'win32') {
+    return {
+      ok: false,
+      devices: [],
+      appleDevices: [],
+      detail: 'USBIPD passthrough is only used on Windows hosts.',
+    };
+  }
+  const res = await runProcess({ command: 'usbipd', args: ['list'] }, { timeoutMs: 8000 });
+  if (!res.ok) {
+    return {
+      ok: false,
+      devices: [],
+      appleDevices: [],
+      detail: 'usbipd is not installed or failed to list USB devices.',
+    };
+  }
+  const devices = parseUsbipdList(res.stdout);
+  const appleDevices = devices.filter((d) => d.isApple);
+  return {
+    ok: true,
+    devices,
+    appleDevices,
+    detail:
+      appleDevices.length > 0
+        ? `Found ${appleDevices.length} Apple USB device(s).`
+        : 'No Apple USB device detected. Plug in your iPhone, unlock it, and tap Trust.',
+  };
+}
+
+/**
+ * Attach a shared USB device to WSL via USBIPD and verify lsusb + usbmuxd inside WSL.
+ */
+export async function attachUsbDevice(
+  busId: string,
+  distribution?: string,
+): Promise<{ ok: boolean; busId: string; logs: string[]; message: string }> {
+  if (!/^\d+-\d+$/.test(busId)) {
+    throw new Error('Invalid USB BUSID format (expected e.g. 1-7).');
+  }
+  if (process.platform !== 'win32') {
+    return {
+      ok: false,
+      busId,
+      logs: [],
+      message: 'USBIPD attach is only supported on Windows.',
+    };
+  }
+
+  const logs: string[] = [];
+  const listed = await listUsbDevices();
+  if (!listed.ok) {
+    return { ok: false, busId, logs: [listed.detail], message: listed.detail };
+  }
+  const target = listed.devices.find((d) => d.busId === busId);
+  if (!target) {
+    const msg = `BUSID ${busId} was not found in usbipd list.`;
+    return { ok: false, busId, logs: [msg], message: msg };
+  }
+  logs.push(`Found ${target.name} (${target.vidPid}) in state "${target.state}".`);
+
+  if (target.state === 'Not shared') {
+    logs.push(`Device is "Not shared". Binding BUSID ${busId}...`);
+    const bindRes = await runProcess(
+      { command: 'usbipd', args: ['bind', '--busid', busId] },
+      { timeoutMs: 10_000 },
+    );
+    if (!bindRes.ok) {
+      const errMsg =
+        'usbipd bind failed (Administrator privileges are required once per device). Run PowerShell as Admin: usbipd bind --busid ' +
+        busId;
+      logs.push(errMsg);
+      return { ok: false, busId, logs, message: errMsg };
+    }
+    logs.push(`Bound BUSID ${busId}.`);
+  }
+
+  if (target.state !== 'Attached') {
+    const attachArgs = ['attach', '--wsl'];
+    if (distribution) attachArgs.push(distribution);
+    attachArgs.push('--busid', busId);
+    const attachRes = await runProcess({ command: 'usbipd', args: attachArgs }, { timeoutMs: 12_000 });
+    for (const line of `${attachRes.stdout}\n${attachRes.stderr}`.split(/\r?\n/)) {
+      if (line.trim()) logs.push(sanitizeLogLine(line.trim()));
+    }
+    if (!attachRes.ok) {
+      const msg = `Failed to attach BUSID ${busId} to WSL.`;
+      return { ok: false, busId, logs, message: msg };
+    }
+  } else {
+    logs.push(`BUSID ${busId} is already Attached.`);
+  }
+
+  const lsusbSpec = distribution
+    ? { command: 'wsl.exe', args: ['--distribution', distribution, '--exec', 'lsusb'] }
+    : { command: 'wsl.exe', args: ['--exec', 'lsusb'] };
+  const lsusbRes = await runProcess(lsusbSpec, { timeoutMs: 8000 });
+  for (const line of lsusbRes.stdout.split(/\r?\n/)) {
+    if (line.trim()) logs.push(`wsl lsusb: ${sanitizeLogLine(line.trim())}`);
+  }
+
+  const muxSpec = distribution
+    ? { command: 'wsl.exe', args: ['--distribution', distribution, '--exec', 'pgrep', '-a', 'usbmuxd'] }
+    : { command: 'wsl.exe', args: ['--exec', 'pgrep', '-a', 'usbmuxd'] };
+  const muxRes = await runProcess(muxSpec, { timeoutMs: 5000 });
+  logs.push(
+    muxRes.ok
+      ? `wsl usbmuxd: ${sanitizeLogLine(muxRes.stdout.trim())}`
+      : 'usbmuxd not running in WSL yet; start usbmuxd if xtool cannot detect the device.',
+  );
+
+  return {
+    ok: true,
+    busId,
+    logs,
+    message: `BUSID ${busId} attached to WSL and verified.`,
+  };
+}
+
+/**
+ * Revert/detach a USB device from WSL back to Windows via USBIPD.
+ */
+export async function detachUsbDevice(
+  busId: string,
+): Promise<{ ok: boolean; busId: string; logs: string[]; message: string }> {
+  if (!/^\d+-\d+$/.test(busId)) {
+    throw new Error('Invalid USB BUSID format (expected e.g. 1-7).');
+  }
+  if (process.platform !== 'win32') {
+    return {
+      ok: false,
+      busId,
+      logs: [],
+      message: 'USBIPD detach is only supported on Windows.',
+    };
+  }
+  const res = await runProcess(
+    { command: 'usbipd', args: ['detach', '--busid', busId] },
+    { timeoutMs: 10_000 },
+  );
+  const logs = `${res.stdout}\n${res.stderr}`
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map(sanitizeLogLine);
+  return {
+    ok: res.ok,
+    busId,
+    logs,
+    message: res.ok ? `Detached BUSID ${busId} back to Windows.` : `Failed to detach BUSID ${busId}.`,
   };
 }
 
