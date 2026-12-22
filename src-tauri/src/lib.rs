@@ -28,15 +28,34 @@ struct Session {
     root: Option<PathBuf>,
     launch_path: Option<PathBuf>,
     job: Option<Job>,
+    preflight: Option<Preflight>,
     dirty: bool,
     allow_exit: bool,
 }
+struct Preflight{started:Instant,cancelled:bool}
+impl Session{fn active(&self)->bool{self.job.is_some()||self.preflight.is_some()}}
 enum JobStage {
-    Build, UsbRun,
+    Build, Package, UsbRun,
     WifiBuild(wireless::Target),
     WifiInstall { target: wireless::Target, bundle_id: Option<String> },
     WifiLaunch,
 }
+impl JobStage {
+    fn label(&self)->&'static str{match self{
+        Self::Build=>"Building",Self::Package=>"Signing and packaging",Self::UsbRun=>"USB build and deployment",
+        Self::WifiBuild(_)=>"Wireless build and signing",Self::WifiInstall{..}=>"Wireless installation",Self::WifiLaunch=>"Launching application"
+    }}
+    fn timeout_message(&self)->&'static str{match self{
+        Self::Build=>"Build timed out. Check Swift dependencies and toolchain; no installation was requested. WSL children may need separate cleanup.",
+        Self::Package|Self::WifiBuild(_)=>"Signing or packaging timed out. Check existing xtool setup and network access. No installation was attempted; WSL children may need separate cleanup.",
+        Self::UsbRun=>"USB Run timed out. Check device listing, pairing and USB ownership in Settings. Installation is unverified; WSL children may need separate cleanup.",
+        Self::WifiInstall{..}=>"Wireless installation timed out. The IPA remains in the project; check the phone before attempting another install.",
+        Self::WifiLaunch=>"Automatic launch timed out after installation. Open the installed app on the iPhone."
+    }}
+}
+#[derive(Serialize)]
+#[serde(rename_all="camelCase")]
+struct DeploymentProgress {stage:&'static str,elapsed_secs:u64,timeout_secs:u64,cancelling:bool}
 struct Job {
     child: Child,
     cancelled: bool,
@@ -55,7 +74,7 @@ impl Job {
     }
     fn timeout(&self) -> Duration {
         Duration::from_secs(match &self.stage {
-            JobStage::Build | JobStage::UsbRun | JobStage::WifiBuild(_) => 600,
+            JobStage::Build | JobStage::Package | JobStage::UsbRun | JobStage::WifiBuild(_) => 600,
             JobStage::WifiInstall { .. } => 180, JobStage::WifiLaunch => 45,
         })
     }
@@ -74,7 +93,7 @@ fn lock_error<T>(_: std::sync::PoisonError<T>) -> String { "XDev session unavail
 
 #[tauri::command]
 async fn choose_project(app: AppHandle, state: State<'_, SharedState>, lsp:State<'_,language_server::LspState>) -> Result<Option<Project>, String> {
-    if state.0.lock().map_err(lock_error)?.job.is_some() {
+    if state.0.lock().map_err(lock_error)?.active() {
         return Err("Cancel or finish the active command before changing projects.".into());
     }
     let picker=app.clone();
@@ -86,7 +105,7 @@ async fn choose_project(app: AppHandle, state: State<'_, SharedState>, lsp:State
     let (files,folders)=workspace::list_tree(&root);
     let display = path.to_string_lossy().to_string();
     let mut session = state.0.lock().map_err(lock_error)?;
-    if session.job.is_some() { return Err("Command started while choosing a folder; please try again after it completes.".into()); }
+    if session.active() { return Err("Command started while choosing a folder; please try again after it completes.".into()); }
     language_server::stop_all(&lsp);
     let history_id=recent_projects::record(&app,&path,&root).ok();
     session.root = Some(root);
@@ -97,13 +116,13 @@ async fn choose_project(app: AppHandle, state: State<'_, SharedState>, lsp:State
 #[tauri::command]
 async fn create_project(app:AppHandle,state:State<'_,SharedState>,lsp:State<'_,language_server::LspState>,name:String)->Result<Option<Project>,String>{
     if !project_create::valid_name(&name){return Err("Use a valid project name.".into());}
-    if state.0.lock().map_err(lock_error)?.job.is_some(){return Err("Finish the active command first.".into());}
+    if state.0.lock().map_err(lock_error)?.active(){return Err("Finish the active command first.".into());}
     let picker=app.clone();
     let selected=tauri::async_runtime::spawn_blocking(move||picker.dialog().file().blocking_pick_folder()).await.map_err(|_|"Folder dialog failed.")?;
     let Some(selected)=selected else{return Ok(None);};
     let parent=selected.into_path().map_err(|_|"Choose a local folder.")?;
     let mut session=state.0.lock().map_err(lock_error)?;
-    if session.job.is_some(){return Err("Finish the active command first.".into());}
+    if session.active(){return Err("Finish the active command first.".into());}
     let path=project_create::create(&parent,&name)?;
     // Preserve the user's original path representation for WSL translation.
     let launch=parent.join(&name);
@@ -122,7 +141,7 @@ async fn open_recent(app:AppHandle,state:State<'_,SharedState>,id:String)->Resul
         let (path,root)=recent_projects::lookup(&app,&id)?;
         let (files,folders)=workspace::list_tree(&root);
         let mut session=shared.0.lock().map_err(lock_error)?;
-        if session.job.is_some(){return Err("Finish the active command before changing projects.".into());}
+        if session.active(){return Err("Finish the active command before changing projects.".into());}
         if workspace::canonical_root(&path)?!=root{return Err("Recent project changed. Select the folder again.".into());}
         language_server::stop_all(&app.state::<language_server::LspState>());
         let history_id=recent_projects::record(&app,&path,&root).ok();
@@ -133,7 +152,7 @@ async fn open_recent(app:AppHandle,state:State<'_,SharedState>,id:String)->Resul
 #[tauri::command]
 fn close_project(app:AppHandle,state:State<'_,SharedState>,lsp:State<'_,language_server::LspState>,forget_last:bool)->Result<(),String>{
     let mut session=state.0.lock().map_err(lock_error)?;
-    if session.job.is_some(){return Err("Finish the active command before closing the project.".into());}
+    if session.active(){return Err("Finish the active command before closing the project.".into());}
     language_server::stop_all(&lsp);session.root=None;session.launch_path=None;
     if forget_last{let _=recent_projects::clear_last(&app);}
     Ok(())
@@ -152,7 +171,7 @@ fn confirm_exit(app:AppHandle,state:State<'_,SharedState>)->Result<(),String>{
 #[tauri::command]
 fn create_file(state:State<'_,SharedState>,path:String)->Result<Vec<String>,String>{
     let session=state.0.lock().map_err(lock_error)?;
-    if session.job.is_some(){return Err("Finish the active command first.".into());}
+    if session.active(){return Err("Finish the active command first.".into());}
     let root=session.root.as_deref().ok_or("Open a project first.")?;
     let launch=session.launch_path.as_deref().ok_or("Open a project again.")?;
     if workspace::canonical_root(launch)?!=root{return Err("Project directory changed.".into());}
@@ -170,7 +189,7 @@ fn refresh_folders(state:State<'_,SharedState>)->Result<Vec<String>,String>{
 #[tauri::command]
 fn create_folder(state:State<'_,SharedState>,path:String)->Result<Vec<String>,String>{
     let session=state.0.lock().map_err(lock_error)?;
-    if session.job.is_some(){return Err("Finish the active command first.".into());}
+    if session.active(){return Err("Finish the active command first.".into());}
     let root=session.root.as_deref().ok_or("Open a project first.")?;
     if workspace::canonical_root(session.launch_path.as_deref().ok_or("Open a project again.")?)?!=root{return Err("Project directory changed.".into());}
     workspace::create_folder(root,&path)?;
@@ -179,7 +198,7 @@ fn create_folder(state:State<'_,SharedState>,path:String)->Result<Vec<String>,St
 #[tauri::command]
 fn delete_file(state:State<'_,SharedState>,path:String,expected:String)->Result<Vec<String>,String>{
     let session=state.0.lock().map_err(lock_error)?;
-    if session.job.is_some(){return Err("Finish the active command first.".into());}
+    if session.active(){return Err("Finish the active command first.".into());}
     let root=session.root.as_deref().ok_or("Open a project first.")?;
     if workspace::canonical_root(session.launch_path.as_deref().ok_or("Open a project again.")?)?!=root{return Err("Project directory changed.".into());}
     workspace::delete_text(root,&path,&expected)?;
@@ -254,7 +273,7 @@ fn safe_progress(line: &str) -> Option<String> {
 }
 
 fn observe_output(app: &AppHandle, job: &mut Job, line: &str) {
-    if matches!(&job.stage, JobStage::WifiBuild(_)) {
+    if matches!(&job.stage, JobStage::Package|JobStage::WifiBuild(_)) {
         if let Some(name) = wireless::artifact_name(line) { job.artifact = Some(name); }
     }
     if matches!(&job.stage, JobStage::WifiInstall { .. }) &&
@@ -286,9 +305,10 @@ fn deployment_monitor(app: AppHandle, shared: SharedState) {
         match job.child.try_wait() {
             Ok(None) => {
                 if job.started.elapsed() > job.timeout() {
+                    let message=job.stage.timeout_message();
                     let _ = job.child.kill(); let _ = job.child.wait();
                     session.job = None;
-                    command_failed(&app, "Command timed out. Check connection and setup before retrying. WSL children may need separate cleanup.");
+                    command_failed(&app,message);
                     return;
                 }
                 drop(session); thread::sleep(Duration::from_millis(100));
@@ -314,6 +334,14 @@ fn deployment_monitor(app: AppHandle, shared: SharedState) {
                     JobStage::Build => {
                         emit_status(&app, "completed");
                         emit_log(&app, "Build-only command completed successfully; no phone deployment requested.");
+                    }
+                    JobStage::Package => {
+                        match session.root.as_deref().and_then(|root|job.artifact.as_deref().and_then(|name|wireless::artifact_path(root,name))) {
+                            Some(_) if session.launch_path.as_deref().and_then(|p|workspace::canonical_root(p).ok()).as_ref()==session.root.as_ref()=>{
+                                emit_status(&app,"completed");emit_log(&app,"Signed IPA packaged in the project's xtool directory. No iPhone installation was attempted.");
+                            }
+                            _=>command_failed(&app,"Packaging exited successfully but the signed IPA could not be verified in the selected project.")
+                        }
                     }
                     JobStage::UsbRun => {
                         emit_status(&app, "completed");
@@ -401,13 +429,38 @@ fn run(app: AppHandle, state: State<'_, SharedState>, wireless: State<'_, wirele
 #[tauri::command]
 fn build_project(app:AppHandle,state:State<'_,SharedState>,wireless:State<'_,wireless::WirelessState>)->Result<Outcome,String>{start_project(app,state,JobStage::Build,&wireless)}
 #[tauri::command]
-fn run_wireless(app: AppHandle, state: State<'_, SharedState>, wireless: State<'_, wireless::WirelessState>) -> Result<Outcome,String> {
-    let target = wireless::connected_target(&wireless)?;
-    start_project(app,state,JobStage::WifiBuild(target),&wireless)
+fn build_signed_ipa(app:AppHandle,state:State<'_,SharedState>,wireless:State<'_,wireless::WirelessState>)->Result<Outcome,String>{start_project(app,state,JobStage::Package,&wireless)}
+#[tauri::command]
+async fn run_wireless(app: AppHandle, state: State<'_, SharedState>, wireless: State<'_, wireless::WirelessState>) -> Result<Outcome,String> {
+    let (selected,target)={
+        let mut session=state.0.lock().map_err(lock_error)?;
+        if session.active(){return Ok(outcome(false,"A run command is already active."));}
+        let selected=session.root.clone().ok_or("Open a project folder first.")?;
+        let target=wireless::connected_target(&wireless)?;
+        session.preflight=Some(Preflight{started:Instant::now(),cancelled:false});
+        (selected,target)
+    };
+    let check=target.clone();
+    let verified=tauri::async_runtime::spawn_blocking(move||wireless::probe_target(&check)).await.unwrap_or(false);
+    if !verified{
+        let mut session=state.0.lock().map_err(lock_error)?;
+        let cancelled=session.preflight.take().is_some_and(|p|p.cancelled);
+        if cancelled{return Ok(outcome(false,"Wireless verification cancelled. No build was started."));}
+        wireless::invalidate_target(&wireless,&target);
+        return Ok(outcome(false,"Developer services did not respond. Reconnect and retry; no build or installation was started."));
+    }
+    start_project_checked(app,state,JobStage::WifiBuild(target),&wireless,Some(selected))
 }
 fn start_project(app:AppHandle,state:State<'_,SharedState>,stage:JobStage,wifi:&wireless::WirelessState)->Result<Outcome,String>{
+    start_project_checked(app,state,stage,wifi,None)
+}
+fn start_project_checked(app:AppHandle,state:State<'_,SharedState>,stage:JobStage,wifi:&wireless::WirelessState,expected_root:Option<PathBuf>)->Result<Outcome,String>{
     let mut session = state.0.lock().map_err(lock_error)?;
-    if session.job.is_some() { return Ok(outcome(false, "A run command is already active.")); }
+    if expected_root.is_some(){
+        if session.preflight.take().map_or(true,|p|p.cancelled){return Ok(outcome(false,"Wireless verification cancelled. No build was started."));}
+        if session.root!=expected_root{return Ok(outcome(false,"Project changed during connection verification. Run again."));}
+    }
+    if session.active() { return Ok(outcome(false, "A run command is already active.")); }
     let Some(root) = session.root.as_deref() else { return Ok(outcome(false, "Open a project folder first.")); };
     let Some(path) = session.launch_path.as_deref() else { return Ok(outcome(false, "Choose the project again.")); };
     if workspace::canonical_root(path)? != root {
@@ -423,6 +476,7 @@ fn start_project(app:AppHandle,state:State<'_,SharedState>,stage:JobStage,wifi:&
     } else { wireless::ready_for_other_run(wifi)?; }
     let (command, message) = match &stage {
         JobStage::Build => (xtool::project_command(path,true)?, "Started build-only command. No iPhone deployment requested."),
+        JobStage::Package => (xtool::signed_ipa_command(path)?, "Started signed IPA packaging. No iPhone connection or deployment requested."),
         JobStage::UsbRun => (xtool::deployment_command(path)?, "Started USB Run. Connect and trust the iPhone."),
         JobStage::WifiBuild(_) => (xtool::signed_ipa_command(path)?, "Started wireless Run: build, provision, sign and package IPA."),
         _ => return Err("Invalid development stage.".into()),
@@ -441,12 +495,21 @@ fn start_project(app:AppHandle,state:State<'_,SharedState>,stage:JobStage,wifi:&
     }
 }
 #[tauri::command]
+fn deployment_progress(state:State<'_,SharedState>)->Result<Option<DeploymentProgress>,String>{
+    let session=state.0.lock().map_err(lock_error)?;
+    if let Some(p)=session.preflight.as_ref(){return Ok(Some(DeploymentProgress{stage:"Verifying wireless services",elapsed_secs:p.started.elapsed().as_secs(),timeout_secs:35,cancelling:p.cancelled}));}
+    Ok(session.job.as_ref().map(|job|DeploymentProgress{stage:job.stage.label(),elapsed_secs:job.started.elapsed().as_secs(),timeout_secs:job.timeout().as_secs(),cancelling:job.cancelled}))
+}
+#[tauri::command]
 fn stop(state: State<'_, SharedState>) -> Result<Outcome, String> {
     let mut session = state.0.lock().map_err(lock_error)?;
+    if let Some(preflight)=session.preflight.as_mut(){preflight.cancelled=true;return Ok(outcome(true,"Preflight cancellation requested. The bounded connection check may finish, but no build will start."));}
     let Some(job) = session.job.as_mut() else { return Ok(outcome(false, "No local run command is active.")); };
+    // Even if the child already exited, suppress starting the next deployment stage.
+    job.cancelled=true;
     match job.child.kill() {
-        Ok(()) => { job.cancelled = true; Ok(outcome(true, "Local process cancellation requested. iPhone apps and WSL child processes are not guaranteed to stop.")) }
-        Err(_) => Ok(outcome(false, "Unable to cancel the local process. It may have already finished.")),
+        Ok(()) => { Ok(outcome(true, "Local process cancellation requested. iPhone apps and WSL child processes are not guaranteed to stop.")) }
+        Err(_) => Ok(outcome(false, "Local process could not be interrupted. Cancellation is recorded; no next deployment stage will be started.")),
     }
 }
 
@@ -504,12 +567,12 @@ pub fn start() {
                 .build()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![choose_project, create_project, open_recent, close_project, set_workspace_dirty, confirm_exit, recent_projects::recent_projects, recent_projects::forget_recent, recent_projects::clear_recents, create_file, create_folder, delete_file, refresh_folders, refresh_files, read_file, save_file, run, run_wireless, build_project, stop, setup_check, marketplace::marketplace_search, marketplace::marketplace_details, marketplace::marketplace_download, device_lab::device_report, device_lab::device_switch, device_lab::device_share, wireless::wireless_status, wireless::wireless_discover, wireless::wireless_pair, wireless::wireless_connect, wireless::wireless_disconnect, windows_tools::install_device_tools, windows_tools::device_tools_status, user_terminal::terminal_new, user_terminal::terminal_list, user_terminal::terminal_read, user_terminal::terminal_write, user_terminal::terminal_resize, user_terminal::terminal_close, syntax_check::check_swift, language_server::lsp_start, language_server::lsp_send, language_server::lsp_poll, language_server::lsp_stop, scratch_run::run_swift_scratch, project_search::search_project, upstream::check_xtool_updates, setup_download::stage_xtool, setup_download::activate_xtool, setup_download::open_setup_page, setup_download::choose_xcode_archive, setup_download::open_xtool_setup, formatter::format_swift])
+        .invoke_handler(tauri::generate_handler![choose_project, create_project, open_recent, close_project, set_workspace_dirty, confirm_exit, recent_projects::recent_projects, recent_projects::forget_recent, recent_projects::clear_recents, create_file, create_folder, delete_file, refresh_folders, refresh_files, read_file, save_file, run, run_wireless, build_project, build_signed_ipa, deployment_progress, stop, setup_check, marketplace::marketplace_search, marketplace::marketplace_details, marketplace::marketplace_download, device_lab::device_report, device_lab::device_switch, device_lab::device_share, wireless::wireless_status, wireless::wireless_discover, wireless::wireless_pair, wireless::wireless_connect, wireless::wireless_reconnect, wireless::wireless_disconnect, windows_tools::install_device_tools, windows_tools::device_tools_status, user_terminal::terminal_new, user_terminal::terminal_list, user_terminal::terminal_read, user_terminal::terminal_write, user_terminal::terminal_resize, user_terminal::terminal_close, syntax_check::check_swift, language_server::lsp_start, language_server::lsp_send, language_server::lsp_poll, language_server::lsp_stop, scratch_run::run_swift_scratch, project_search::search_project, upstream::check_xtool_updates, setup_download::stage_xtool, setup_download::activate_xtool, setup_download::open_setup_page, setup_download::choose_xcode_archive, setup_download::open_xtool_setup, formatter::format_swift])
         .on_window_event(|window, event| {
             if window.label()=="main" {
                 if let WindowEvent::CloseRequested{api,..}=event {
                     let shared=window.state::<SharedState>();
-                    let guard=shared.0.lock().map(|s|!s.allow_exit&&(s.dirty||s.job.is_some())).unwrap_or(true);
+                    let guard=shared.0.lock().map(|s|!s.allow_exit&&(s.dirty||s.active())).unwrap_or(true);
                     if guard{api.prevent_close();let _=window.emit("xdev-close-requested",());}
                 }
             }
@@ -517,6 +580,7 @@ pub fn start() {
                 language_server::stop_all(&window.state::<language_server::LspState>());
                 let shared = window.state::<SharedState>();
                 if let Ok(mut session) = shared.0.lock() {
+                    if let Some(p)=session.preflight.as_mut(){p.cancelled=true;}
                     if let Some(job) = session.job.as_mut() { let _ = job.child.kill(); job.cancelled = true; }
                 };
                 user_terminal::shutdown(&window.state::<user_terminal::TerminalState>());
@@ -530,6 +594,12 @@ pub fn start() {
 #[cfg(test)]
 mod deployment_output_tests {
     use super::*;
+    #[test] fn preflight_reserves_session_and_can_be_cancelled(){
+        let mut s=Session::default();assert!(!s.active());
+        s.preflight=Some(Preflight{started:Instant::now(),cancelled:false});assert!(s.active());
+        s.preflight.as_mut().unwrap().cancelled=true;assert!(s.active());assert!(s.preflight.take().unwrap().cancelled);assert!(!s.active());
+        assert!(JobStage::Package.timeout_message().contains("No installation"));
+    }
     #[test] fn progress_never_repeats_raw_identifiers_paths_or_diagnostic_text() {
         assert_eq!(safe_progress("[Provisioning] 100%").as_deref(), Some("Provisioning: 100%"));
         assert_eq!(safe_progress("2026 fake-host logger Stage: InstallComplete").as_deref(), Some("Installation: InstallComplete"));

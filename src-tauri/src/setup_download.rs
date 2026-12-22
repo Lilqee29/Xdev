@@ -53,7 +53,7 @@ const ACTIVATE_SCRIPT:&str=include_str!("activate_xtool.py");
 #[tauri::command]
 pub(crate) async fn activate_xtool(state:State<'_,crate::SharedState>,confirmed:bool)->Result<crate::Outcome,String>{
     if !cfg!(windows)||!confirmed{return Err("Confirm the verified WSL installation first.".into());}
-    if state.0.lock().map_err(crate::lock_error)?.job.is_some(){return Err("Finish the active build before changing the toolchain.".into());}
+    if state.0.lock().map_err(crate::lock_error)?.active(){return Err("Finish the active build before changing the toolchain.".into());}
     let guard=StageGuard::acquire()?;
     tauri::async_runtime::spawn_blocking(move||{
         let _guard=guard;
@@ -396,7 +396,7 @@ pub(crate) async fn choose_xcode_archive(app:AppHandle,state:State<'_,crate::Sha
 #[tauri::command]
 pub(crate) async fn open_xtool_setup(state:State<'_,crate::SharedState>,confirmed:bool)->Result<crate::Outcome,String>{
     if !confirmed||!cfg!(windows){return Err("Confirm opening the separate xtool setup console.".into());}
-    let project={let session=state.0.lock().map_err(crate::lock_error)?;if session.job.is_some(){return Err("Finish the active build before configuring signing.".into());}session.launch_path.clone()};
+    let project={let session=state.0.lock().map_err(crate::lock_error)?;if session.active(){return Err("Finish the active build before configuring signing.".into());}session.launch_path.clone()};
     tauri::async_runtime::spawn_blocking(move||{
         let distro=selected_distro(project.as_deref())?;
         let program=crate::xtool::resolve_xtool(Some(&distro));

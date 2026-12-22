@@ -4,7 +4,7 @@ import {CircleAlert,Link2,LoaderCircle,Radio,RefreshCw,ShieldCheck,Smartphone,Un
 
 type Phase='idle'|'pairing'|'paired'|'discovering'|'connecting'|'connected'|'failed';
 type Transport='userspace'|'classic';
-export type WirelessStatus={phase:Phase;message:string;pin:string|null;transport:Transport|null;slot:number|null};
+export type WirelessStatus={phase:Phase;message:string;pin:string|null;transport:Transport|null;slot:number|null;canReconnect?:boolean};
 export const initialStatus:WirelessStatus={phase:'idle',message:'Wireless connection is not active.',pin:null,transport:null,slot:null};
 type Device={slot:number;label:string};
 type Discover={devices:Device[];message:string};
@@ -55,6 +55,7 @@ export function WirelessConnection({demo,running,status,onRefresh}:Props){
     void perform(async()=>{const result=await invoke<Action>('wireless_pair',{allowFirewall:firewall});report(result);if(mounted.current){setDevices([]);setSelected(null);}});
   };
   const connect=()=>{if(selected===null)return;void perform(async()=>{report(await invoke<Action>('wireless_connect',{slot:selected,transport}));await onRefresh();});};
+  const reconnect=()=>{void perform(async()=>report(await invoke<Action>('wireless_reconnect')));};
   const disconnect=()=>{void perform(async()=>report(await invoke<Action>('wireless_disconnect')));};
   return <section className="wireless-settings" aria-label="Wireless connection manager">
     <div className="settings-section-heading"><Wifi size={20}/><div><h2>Wireless device connection</h2><p>Pair once, then reconnect on the same trusted Wi-Fi network. Unplug USB to test Wi-Fi independently.</p></div></div>
@@ -62,6 +63,7 @@ export function WirelessConnection({demo,running,status,onRefresh}:Props){
       <div className="wireless-state"><span className={'wireless-icon '+(status.phase==='connected'?'connected':'')}><Smartphone size={25}/></span><div><h3>{demo?'Desktop required':status.phase==='connected'&&status.transport==='userspace'?'Ready on demand':phaseNames[status.phase]}</h3><p role="status">{demo?'Pairing and device detection are available in the installed Windows app.':status.message}</p>{status.transport&&<p className="small muted">{status.transport==='userspace'?'Userspace transport':'Classic Windows tunnel'}</p>}</div><span className={'badge '+(status.phase==='connected'?'green':status.phase==='failed'?'amber':'grey')}>{status.phase==='connected'?'Verified service':'Local session'}</span></div>
       {status.phase==='connecting'&&<div className="settings-message" role="status"><LoaderCircle className="spin" size={16}/> Establishing the tunnel and verifying the phone. You may return to the workspace; Run will wait for this connection rather than ask you to pair again.</div>}
       {status.phase==='pairing'&&<div className="pairing-code" role="status"><strong>{status.pin??'Waiting for iPhone…'}</strong><p>{status.pin?'Enter this one-time code on the iPhone. Do not copy or share it.':'Open the developer pairing screen on your iPhone and select XDev.'}</p></div>}
+      {status.canReconnect&&<button className="button" disabled={!available} onClick={reconnect}><RefreshCw size={15}/> Reconnect last device</button>}
       {(working||status.phase==='connected')&&<button className="button ghost" disabled={demo||running||busy} onClick={disconnect}><Unplug size={15}/>{working?'Cancel connection operation':'Disconnect wireless'}</button>}
     </div>
     <div className="settings-card">
@@ -71,7 +73,7 @@ export function WirelessConnection({demo,running,status,onRefresh}:Props){
     </div>
     <div className="settings-card">
       <div className="settings-card-header"><div><h3><Wifi size={16}/> Discover &amp; connect</h3><p>Existing paired devices do not need a new pairing code.</p></div><button className="button" disabled={!available||status.phase==='connected'} onClick={()=>void discover()}>{busy?<LoaderCircle className="spin" size={15}/>:<RefreshCw size={15}/>} Discover</button></div>
-      {devices.length>0?<fieldset className="device-choices"><legend>Choose a device</legend>{devices.map(device=><label key={device.slot}><input type="radio" name="wireless-device" value={device.slot} disabled={!available||status.phase==='connected'} checked={selected===device.slot} onChange={()=>setSelected(device.slot)}/><Smartphone size={17}/>{device.label}</label>)}</fieldset>:<p className="page-note">Refresh discovery to find your paired iPhone. No device addresses are stored by XDev.</p>}
+      {devices.length>0?<fieldset className="device-choices"><legend>Choose a device</legend>{devices.map(device=><label key={device.slot}><input type="radio" name="wireless-device" value={device.slot} disabled={!available||status.phase==='connected'} checked={selected===device.slot} onChange={()=>setSelected(device.slot)}/><Smartphone size={17}/>{device.label}</label>)}</fieldset>:<p className="page-note">Refresh discovery to find your paired iPhone. Device addresses and the last verified connection are kept only in the current app session.</p>}
       <label className="settings-field"><div><strong>Connection transport</strong><p>{transport==='userspace'?'Experimental no-administrator route. Validate on your device.':'The owner tested the classic tunnel successfully from Administrator PowerShell. XDev may need to be reopened as Administrator.'}</p></div><select aria-label="Wireless connection transport" value={transport} disabled={!available||status.phase==='connected'} onChange={e=>chooseTransport(e.currentTarget.value as Transport)}><option value="classic">Classic TCP tunnel</option><option value="userspace">Userspace (experimental)</option></select></label>
       <div className="settings-actions"><button className="button primary" disabled={!available||selected===null||status.phase==='connected'} onClick={connect}><Wifi size={15}/>Connect &amp; verify</button></div>
     </div>

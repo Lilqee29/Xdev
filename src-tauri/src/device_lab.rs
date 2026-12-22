@@ -117,7 +117,7 @@ pub(crate) async fn device_switch(state:tauri::State<'_,crate::SharedState>,bus_
     tauri::async_runtime::spawn_blocking(move||{
         // Serialize ownership change against the desktop Run/Build job.
         let session=shared.0.lock().map_err(crate::lock_error)?;
-        if session.job.is_some(){return Err("Stop the active desktop command before switching USB ownership.".to_owned());}
+        if session.active(){return Err("Stop the active desktop command before switching USB ownership.".to_owned());}
         Ok(switch_usb(&bus_id,attach))
     }).await.map_err(|_|"USB ownership operation failed.".to_owned())?
 }
@@ -142,7 +142,7 @@ pub(crate) async fn device_share(state:tauri::State<'_,crate::SharedState>,bus_i
     let shared=state.inner().clone();
     tauri::async_runtime::spawn_blocking(move||{
         let session=shared.0.lock().map_err(crate::lock_error)?;
-        if session.job.is_some(){return Err("Stop the active desktop command before changing USB sharing.".to_owned());}
+        if session.active(){return Err("Stop the active desktop command before changing USB sharing.".to_owned());}
         Ok(share_usb(&bus_id,share))
     }).await.map_err(|_|"USB sharing operation failed.".to_owned())?
 }

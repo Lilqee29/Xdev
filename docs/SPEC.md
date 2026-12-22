@@ -88,3 +88,10 @@ Skip 0.7.0. Preserve 0.6.1's project/editor/MCP functionality. See [owner-confir
 - [x] Record owner-confirmed hotspot and home-network success separately.
 - [x] Add source-level close and workspace path checks; native confirmation remains a test item.
 - [ ] Verify Windows installer, native restore, close protection, terminal origin and hot-switch network behavior on real hardware.
+
+## 0.8.4 — Deployment reliability
+- [x] Standalone signed IPA command with artifact confinement.
+- [x] Reconnect last verified device in the same process, no automatic pairing.
+- [x] Native preflight guard and stage/elapsed progress, cancellation prevents next stage.
+- [ ] Native Windows CI and real hotspot/USB/failure/reconnect/IPA test.
+- [x] Prepare UI/UX page inventory and acceptance gates for owner-supplied references (no 0.9 redesign yet).

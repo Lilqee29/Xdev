@@ -48,10 +48,11 @@ pub(crate) struct WirelessStatus {
     pin: Option<String>,
     transport: Option<String>,
     slot: Option<usize>,
+    can_reconnect: bool,
 }
 impl Default for WirelessStatus {
     fn default() -> Self {
-        Self { phase: "idle", message: "Ready to discover a paired iPhone.".into(), pin: None, transport: None, slot: None }
+        Self { phase: "idle", message: "Ready to discover a paired iPhone.".into(), pin: None, transport: None, slot: None, can_reconnect:false }
     }
 }
 
@@ -60,10 +61,12 @@ struct WirelessInner {
     status: WirelessStatus,
     device_ids: Vec<String>,
     target: Option<Target>,
+    last_connected: Option<(String,String)>,
     operation: Option<Arc<AtomicBool>>,
 }
 #[derive(Default, Clone)]
 pub(crate) struct WirelessState(Arc<Mutex<WirelessInner>>);
+impl WirelessInner{fn can_reconnect(&self)->bool{self.last_connected.is_some()&&self.operation.is_none()&&self.target.is_none()}}
 
 #[derive(Serialize)]
 pub(crate) struct DeviceChoice { slot: usize, label: String }
@@ -223,7 +226,10 @@ fn blocking_operation(state: &WirelessState, phase: &'static str, msg: &str) -> 
 
 #[tauri::command]
 pub(crate) fn wireless_status(state: tauri::State<'_, WirelessState>) -> Result<WirelessStatus, String> {
-    Ok(state.0.lock().map_err(crate::lock_error)?.status.clone())
+    let inner=state.0.lock().map_err(crate::lock_error)?;
+    let mut status=inner.status.clone();
+    status.can_reconnect=inner.can_reconnect();
+    Ok(status)
 }
 
 #[tauri::command]
@@ -231,7 +237,7 @@ pub(crate) async fn wireless_discover(state: tauri::State<'_, WirelessState>, se
     let shared = state.inner().clone();
     let cancel = {
         let guard = session.0.lock().map_err(crate::lock_error)?;
-        if guard.job.is_some() { return Err("Finish or stop the active project command before discovery.".into()); }
+        if guard.active() { return Err("Finish or stop the active project command before discovery.".into()); }
         blocking_operation(&shared, "discovering", "Looking for paired devices on Wi-Fi.")?
     };
     tauri::async_runtime::spawn_blocking(move || {
@@ -341,14 +347,14 @@ fn do_pair(state: WirelessState, cancel: Arc<AtomicBool>, allow_firewall: bool) 
 #[tauri::command]
 pub(crate) fn wireless_pair(state: tauri::State<'_, WirelessState>, session: tauri::State<'_, crate::SharedState>, allow_firewall: bool) -> Result<crate::Outcome, String> {
     let guard = session.0.lock().map_err(crate::lock_error)?;
-    if guard.job.is_some() { return Err("Finish or stop the active project command before pairing.".into()); }
+    if guard.active() { return Err("Finish or stop the active project command before pairing.".into()); }
     let shared = state.inner().clone();
     let cancel = blocking_operation(&shared, "pairing", "On iPhone, open Settings > Developer > Paired Macs, tap XDev and choose Pair.")?;
     thread::spawn(move || do_pair(shared, cancel, allow_firewall));
     Ok(crate::outcome(true, "Pairing started. Keep XDev open."))
 }
 
-fn probe_target(target: &Target) -> bool {
+pub(crate) fn probe_target(target: &Target) -> bool {
     let Ok(mut cmd) = managed_pmd(&["developer", "dvt", "device-information"]) else { return false; };
     target.append_to(&mut cmd);
     crate::device_lab::capture(cmd, Duration::from_secs(25), 1024 * 1024)
@@ -359,7 +365,7 @@ fn probe_target(target: &Target) -> bool {
 fn do_connect(state: WirelessState, cancel: Arc<AtomicBool>, id: String, transport: String) {
     let mut tunnel = None;
     let target = if transport == "userspace" {
-        Target::Userspace { id }
+        Target::Userspace { id:id.clone() }
     } else {
         let Ok(cmd) = managed_pmd(&["remote", "start-tunnel", "-t", "wifi", "--udid", &id, "--script-mode"]) else {
             finish(&state, "failed", "Could not locate the native Python device tools. Check Setup.");
@@ -396,6 +402,7 @@ fn do_connect(state: WirelessState, cancel: Arc<AtomicBool>, id: String, transpo
     let published = if let Ok(mut inner) = state.0.lock() {
         if cancel.load(Ordering::Relaxed) { false } else {
             inner.target = Some(target.clone());
+            inner.last_connected=Some((id.clone(),transport.clone()));
             inner.status.phase = "connected";
             inner.status.message = if transport == "classic" {
                 "Classic TCP tunnel and developer services confirmed. Keep XDev open."
@@ -431,7 +438,7 @@ fn do_connect(state: WirelessState, cancel: Arc<AtomicBool>, id: String, transpo
 #[tauri::command]
 pub(crate) fn wireless_connect(state: tauri::State<'_, WirelessState>, session: tauri::State<'_, crate::SharedState>, slot: usize, transport: String) -> Result<crate::Outcome, String> {
     let guard = session.0.lock().map_err(crate::lock_error)?;
-    if guard.job.is_some() { return Err("Finish or stop the active project command before connecting.".into()); }
+    if guard.active() { return Err("Finish or stop the active project command before connecting.".into()); }
     if !matches!(transport.as_str(), "classic" | "userspace") { return Err("Choose a supported wireless transport.".into()); }
     let shared = state.inner().clone();
     let cancel = blocking_operation(&shared, "connecting", "Establishing developer services over Wi-Fi.")?;
@@ -450,6 +457,22 @@ pub(crate) fn wireless_connect(state: tauri::State<'_, WirelessState>, session: 
     Ok(crate::outcome(true, "Wireless connection started."))
 }
 
+// A reconnect uses only the last verified device and transport from this
+// process. Never silently choose another discovered phone or initiate pairing.
+#[tauri::command]
+pub(crate) fn wireless_reconnect(state:tauri::State<'_,WirelessState>,session:tauri::State<'_,crate::SharedState>)->Result<crate::Outcome,String>{
+    let guard=session.0.lock().map_err(crate::lock_error)?;
+    if guard.active(){return Err("Finish or stop the active project command before reconnecting.".into());}
+    let shared=state.inner().clone();
+    let (id,transport)=shared.0.lock().map_err(crate::lock_error)?.last_connected.clone().ok_or("No previously verified device in this XDev session. Discover and connect first.")?;
+    let cancel=blocking_operation(&shared,"connecting","Reconnecting to the last verified iPhone…")?;
+    {
+        let mut inner=shared.0.lock().map_err(crate::lock_error)?;
+        inner.status.transport=Some(transport.clone());
+    }
+    thread::spawn(move||do_connect(shared,cancel,id,transport));
+    Ok(crate::outcome(true,"Reconnect started. Existing pairing is reused."))
+}
 pub(crate) fn ready_for_other_run(state: &WirelessState) -> Result<(), String> {
     let inner = state.0.lock().map_err(crate::lock_error)?;
     if inner.operation.is_some() && inner.status.phase != "connected" { return Err("Wait for the wireless operation to finish, or disconnect in Settings first.".into()); }
@@ -459,6 +482,17 @@ pub(crate) fn connected_target(state: &WirelessState) -> Result<Target, String> 
     let inner = state.0.lock().map_err(crate::lock_error)?;
     if inner.status.phase != "connected" { return Err("Connect a paired wireless device in Settings first.".into()); }
     inner.target.clone().ok_or_else(|| "No wireless target is available.".into())
+}
+// Only invalidate the exact target that failed verification; do not touch a
+// different newly connected device. The previously verified selection survives.
+pub(crate) fn invalidate_target(state:&WirelessState,target:&Target){
+    if let Ok(mut inner)=state.0.lock(){
+        if inner.target.as_ref()!=Some(target){return;}
+        inner.target=None;
+        inner.status.phase="failed";
+        inner.status.message="Developer services stopped responding. Reconnect the last device or discover again.".into();
+        if let Some(cancel)=&inner.operation{cancel.store(true,Ordering::Relaxed);}
+    }
 }
 fn cancel_operation(state: &WirelessState) {
     if let Ok(mut inner) = state.0.lock() {
@@ -474,7 +508,7 @@ fn cancel_operation(state: &WirelessState) {
 #[tauri::command]
 pub(crate) fn wireless_disconnect(state: tauri::State<'_, WirelessState>, session: tauri::State<'_, crate::SharedState>) -> Result<crate::Outcome, String> {
     let guard = session.0.lock().map_err(crate::lock_error)?;
-    if guard.job.is_some() { return Err("Finish or stop the active project command before disconnecting.".into()); }
+    if guard.active() { return Err("Finish or stop the active project command before disconnecting.".into()); }
     cancel_operation(&state);
     Ok(crate::outcome(true, "Disconnect requested."))
 }
@@ -539,6 +573,12 @@ with zipfile.ZipFile(sys.argv[1]) as z:
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test] fn reconnect_only_for_previously_verified_idle_target(){
+        let mut inner=WirelessInner::default();assert!(!inner.can_reconnect());
+        inner.last_connected=Some(("AAAAAAAA12345678".into(),"classic".into()));assert!(inner.can_reconnect());
+        inner.operation=Some(Arc::new(AtomicBool::new(false)));assert!(!inner.can_reconnect());
+        inner.operation=None;inner.target=Some(Target::Userspace{id:"AAAAAAAA12345678".into()});assert!(!inner.can_reconnect());
+    }
     #[test] fn groups_duplicate_addresses_and_rejects_unknown_rows() {
         let input = r#"{"usb": [{"identifier":"FFFFFFFFFFFFFFFF"}], "wifi":[{"identifier":"AAAAAAAA-12345678","address":"192.168.1.1"},{"identifier":"aaaaaaaa-12345678","address":"::1"},{"identifier":"bad --flag"},{"identifier":"BBBBBBBB12345678"}]}"#;
         assert_eq!(parse_discovery(input).unwrap(), ["AAAAAAAA-12345678", "BBBBBBBB12345678"]);

@@ -117,3 +117,4 @@ Owner proved the Windows classic wireless pairing/tunnel/installation after a na
 
 - 0.8.2 (ChatGPT): clean setup activation and prompts, wireless transition check, general workspaces, monochrome icon; see docs/XDEV-082.md.
 - 0.8.3 (ChatGPT): native local recent project history, restore editor tabs/cursor, optional reopen, safer workspace read/close and terminal origin; owner confirmed hotspot. See docs/XDEV-083.md.
+- 0.8.4 (ChatGPT): standalone signed IPA, last verified connection reconnect, native preflight reservation/cancellation, stage progress and timeout recovery. UI/UX handoff prepared; see docs/XDEV-084.md and docs/UI-UX-HANDOFF.md.

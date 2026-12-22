@@ -103,3 +103,6 @@ See [0.8.2 notes and reliability checklist](docs/XDEV-082.md).
 
 ## 0.8.3 development preview
 Recent projects, workspace/tab restoration, local-only history controls, native close warning, safer file reads and terminal workspace context. Owner-confirmed hotspot success. See [0.8.3 notes](docs/XDEV-083.md).
+
+## 0.8.4 development preview
+Standalone signed IPA packaging, reconnect last verified iPhone, native service preflight, stage timers and cancellation guard. [Candidate notes](docs/XDEV-084.md) · [0.9 UI/UX handoff](docs/UI-UX-HANDOFF.md).
