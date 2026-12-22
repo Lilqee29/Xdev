@@ -34,6 +34,6 @@ fn run(content:String)->Result<ScratchResult,String>{
 }
 #[tauri::command]
 pub(crate) async fn run_swift_scratch(content:String)->Result<ScratchResult,String>{
-    tauri::async_runtime::spawn_blocking(move||run(content)).await.map_err(|_|"Scratch execution failed.".into())?
+    tauri::async_runtime::spawn_blocking(move||run(content)).await.map_err(|_|"Scratch execution failed.".to_owned())?
 }
 #[cfg(test)]mod tests{use super::*;#[test]fn output_filter(){assert_eq!(filtered("hello\npassword: a\nuser@example.com"),"hello\n[sensitive-looking output withheld]\n[sensitive-looking output withheld]");}}

@@ -25,6 +25,6 @@ fn search(root:&Path,query:&str)->Result<SearchResult,String>{
 pub(crate) async fn search_project(state:tauri::State<'_,crate::SharedState>,query:String)->Result<SearchResult,String>{
     let (root,path)={let s=state.0.lock().map_err(crate::lock_error)?;(s.root.clone().ok_or("Open a project first.")?,s.launch_path.clone().ok_or("Open a project first.")?)};
     if crate::workspace::canonical_root(&path)?!=root{return Err("Reopen the project folder.".into());}
-    tauri::async_runtime::spawn_blocking(move||search(&root,&query)).await.map_err(|_|"Project search failed.".into())?
+    tauri::async_runtime::spawn_blocking(move||search(&root,&query)).await.map_err(|_|"Project search failed.".to_owned())?
 }
 #[cfg(test)]mod tests{use super::*;#[test]fn bounded_literal_search(){let t=tempfile::tempdir().unwrap();let root=crate::workspace::canonical_root(t.path()).unwrap();std::fs::write(root.join("Demo.swift"),"🙂 test\nTest test").unwrap();std::fs::write(root.join("secret.json"),"test").unwrap();let r=search(&root,"test").unwrap();assert_eq!(r.hits.len(),2);assert_eq!(r.hits[0].column,4);assert_eq!(r.hits[1].line,2);assert!(search(&root,"").is_err());}}
