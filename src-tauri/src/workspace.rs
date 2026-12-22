@@ -1,0 +1,148 @@
+use std::{fs, io::{Read, Write}, path::{Path, PathBuf}};
+
+const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
+const MAX_ENTRIES: usize = 10_000;
+
+fn safe_component(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    !name.is_empty() && !name.starts_with('.') && !name.contains(['\\', ':'])
+        && !name.chars().any(|c| c.is_control())
+        && !name.ends_with(['.', ' '])
+        && !matches!(lower.as_str(), "node_modules" | "build" | "dist" | "target" | "credentials" | "secrets")
+        && !lower.contains("password") && !lower.contains("credential") && !lower.contains("secret")
+        && !lower.contains("token") && !lower.contains("keychain")
+}
+
+fn editable(name: &str) -> bool {
+    safe_component(name) && (name == "Package.resolved" || Path::new(name).extension()
+        .and_then(|e| e.to_str()).is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(),
+            "swift" | "md" | "txt" | "yml" | "yaml" | "plist" | "strings" | "entitlements" | "storyboard" | "xib")))
+}
+
+fn is_link(meta: &fs::Metadata) -> bool {
+    if meta.file_type().is_symlink() { return true; }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        if meta.file_attributes() & 0x400 != 0 { return true; } // reparse points, including junctions
+    }
+    false
+}
+
+pub fn canonical_root(path: &Path) -> Result<PathBuf, String> {
+    let root = path.canonicalize().map_err(|_| "Cannot open the selected folder.")?;
+    if !root.is_dir() { return Err("Select a project folder.".into()); }
+    Ok(root)
+}
+
+// The renderer receives only slash-separated paths relative to the selected root.
+// Deny symlink/junction components, absolute paths and Windows NTFS streams.
+pub fn confined_file(root: &Path, relative: &str) -> Result<PathBuf, String> {
+    let parts: Vec<_> = relative.split('/').collect();
+    if parts.len() > 25 || !parts.iter().all(|p| safe_component(p))
+        || !parts.last().is_some_and(|p| editable(p)) {
+        return Err("This path is not a supported project file.".into());
+    }
+    let mut path = root.to_path_buf();
+    for (i, part) in parts.iter().enumerate() {
+        path.push(part);
+        let meta = fs::symlink_metadata(&path).map_err(|_| "Project file is missing or inaccessible.")?;
+        if is_link(&meta) || (i + 1 < parts.len() && !meta.is_dir()) {
+            return Err("Linked paths cannot be opened in XDev.".into());
+        }
+        if i + 1 == parts.len() && (!meta.is_file() || meta.len() > MAX_FILE_BYTES) {
+            return Err("Only regular text files up to 2 MiB are supported.".into());
+        }
+    }
+    let resolved = path.canonicalize().map_err(|_| "Cannot resolve project file.")?;
+    if !resolved.starts_with(root) { return Err("File is outside the project.".into()); }
+    Ok(resolved)
+}
+
+pub fn list_files(root: &Path) -> Vec<String> {
+    let mut result = Vec::new();
+    let mut visited = 0;
+    let mut stack = vec![(root.to_path_buf(), String::new(), 0usize)];
+    while let Some((dir, prefix, depth)) = stack.pop() {
+        if depth >= 20 || visited >= MAX_ENTRIES { continue; }
+        let Ok(entries) = fs::read_dir(dir) else { continue };
+        for entry in entries.flatten() {
+            visited += 1;
+            if visited > MAX_ENTRIES { break; }
+            let Ok(name) = entry.file_name().into_string() else { continue };
+            if !safe_component(&name) { continue; }
+            let relative = if prefix.is_empty() { name.clone() } else { format!("{prefix}/{name}") };
+            let Ok(meta) = fs::symlink_metadata(entry.path()) else { continue };
+            if is_link(&meta) { continue; }
+            if meta.is_dir() { stack.push((entry.path(), relative, depth + 1)); }
+            else if meta.is_file() && meta.len() <= MAX_FILE_BYTES && editable(&name) { result.push(relative); }
+        }
+    }
+    result.sort();
+    result
+}
+
+pub fn read_text(root: &Path, relative: &str) -> Result<String, String> {
+    let path = confined_file(root, relative)?;
+    let file = fs::File::open(path).map_err(|_| "Cannot read project file.")?;
+    let mut bytes = Vec::new();
+    file.take(MAX_FILE_BYTES + 1).read_to_end(&mut bytes).map_err(|_| "Cannot read project file.")?;
+    if bytes.len() as u64 > MAX_FILE_BYTES { return Err("File exceeds 2 MiB.".into()); }
+    String::from_utf8(bytes).map_err(|_| "File is not UTF-8 text.".into())
+}
+
+pub fn save_text(root: &Path, relative: &str, content: &str) -> Result<(), String> {
+    if content.len() as u64 > MAX_FILE_BYTES { return Err("File exceeds 2 MiB.".into()); }
+    let path = confined_file(root, relative)?;
+    let mut file = fs::OpenOptions::new().write(true).open(&path).map_err(|_| "Cannot open project file for writing.")?;
+    // Existing files only; check again after opening and before changing content.
+    if confined_file(root, relative)? != path { return Err("Project file changed while opening it.".into()); }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let opened = file.metadata().map_err(|_| "Cannot inspect project file.")?;
+        let current = fs::metadata(&path).map_err(|_| "Cannot inspect project file.")?;
+        if opened.nlink() != 1 || opened.ino() != current.ino() || opened.dev() != current.dev() {
+            return Err("Linked or moved project files cannot be saved.".into());
+        }
+    }
+    file.write_all(content.as_bytes()).map_err(|_| "Cannot write project file.")?;
+    file.set_len(content.len() as u64).map_err(|_| "Cannot update project file size.")?;
+    file.sync_all().map_err(|_| "Cannot flush project file.")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn editable_file_roundtrip_and_traversal_denial() {
+        let sandbox = tempfile::tempdir().unwrap();
+        let root = canonical_root(sandbox.path()).unwrap();
+        fs::create_dir(root.join("Sources")).unwrap();
+        fs::write(root.join("Sources/App.swift"), "Hello world!").unwrap();
+        fs::write(root.join(".env"), "secret").unwrap();
+        assert_eq!(list_files(&root), ["Sources/App.swift"]);
+        assert_eq!(read_text(&root, "Sources/App.swift").unwrap(), "Hello world!");
+        save_text(&root, "Sources/App.swift", "Hi").unwrap();
+        assert_eq!(read_text(&root, "Sources/App.swift").unwrap(), "Hi");
+        for path in ["../escape.swift", "/etc/passwd", "Sources\\App.swift", "Sources/App.swift:alt", ".env"] {
+            assert!(confined_file(&root, path).is_err());
+        }
+    }
+    #[cfg(unix)]
+    #[test]
+    fn rejects_symlinks_and_hardlink_writes() {
+        use std::os::unix::fs::symlink;
+        let sandbox = tempfile::tempdir().unwrap();
+        let outer = sandbox.path().join("Outer.swift");
+        fs::write(&outer, "Outside").unwrap();
+        let inner = sandbox.path().join("root");
+        fs::create_dir(&inner).unwrap();
+        let root = canonical_root(&inner).unwrap();
+        symlink(&outer, root.join("Link.swift")).unwrap();
+        assert!(read_text(&root, "Link.swift").is_err());
+        fs::hard_link(&outer, root.join("Hard.swift")).unwrap();
+        assert!(save_text(&root, "Hard.swift", "Inside").is_err());
+        assert_eq!(fs::read_to_string(&outer).unwrap(), "Outside");
+    }
+}

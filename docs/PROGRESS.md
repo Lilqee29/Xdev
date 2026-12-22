@@ -15,3 +15,11 @@ Research agent: official resource links, distinct wireless and USB workflows, te
 
 ## Architecture correction
 Owner explicitly asked to avoid Electron and reuse open-source projects. The desktop target is now Tauri 2 + Rust with React, TypeScript and Monaco Editor. Work resumed after an interrupted turn; Electron scaffolding was superseded and excluded from the repository. Windows NSIS packaging will be built on a Windows runner, as the cloud Linux workspace lacks Rust and WebView2. SourceKit-LSP, full Expo support and wireless deployment are later milestones.
+
+## Implementation results
+- Research and VS Code scaffold committed to main (`923c74d`). Extension strict TypeScript compile and all three activity/privacy tests passed.
+- Desktop interface implemented with local bundled Monaco, a source explorer, save/Run/Stop, status panel, setup/release/progress screens and explicit browser demo. TypeScript compile passed and Vite production build completed. Built assets total ~13 MB uncompressed; Monaco is the large dependency. Actual startup/RAM has not been measured. No Electron runtime is included.
+- Native Tauri backend implements a folder picker, confined existing-file read/write, trusted-project xtool invocation, cancellation, timeout-limited environment checks, and fixed status logs. Rust source tests added; Tauri config validated against CLI schema, icons validated. Rust and WebView2 absent locally so native build and tests are pending Windows CI.
+- Two root JavaScript config tests passed. License notice generation passed; the package includes original dependency notices and Monaco third-party notices. No external device utility, SDK, or GPL code was bundled.
+- Browser smoke test attempted with the local Chromium wrapper; actual Chromium binary absent, so no UI screenshot/interactive runtime validation was possible here. Frontend compile/build is not a GUI runtime test.
+- Windows workflow will build and publish an unsigned NSIS prerelease only after successful TypeScript, extension, Rust and packaging steps. The owner's hardware test is required even if CI creates the installer.

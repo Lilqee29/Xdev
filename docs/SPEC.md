@@ -9,11 +9,12 @@ The owner has explicitly requested simultaneous standalone prototype and extensi
 - [ ] Validate wireless reconnection and deployment; keep USB fallback.
 
 ## Preview scope
-- [ ] Organize verified resources and test checklist.
-- [ ] Build original Tauri/Rust desktop shell with project explorer, text editor, setup, release notes, and development log.
-- [ ] Implement native Tauri commands and documented xtool Run, local cancel, setup probes, safe file access.
-- [ ] Scaffold VS Code extension for WSL with Run, cancel, logs.
-- [ ] Compile/test and configure Windows NSIS package build; publish only a prerelease after successful CI.
+- [x] Organize verified resources and test checklist.
+- [x] Build original Tauri/Rust desktop shell with project explorer, text editor, setup, release notes, and development log.
+- [x] Implement native Tauri commands and documented xtool Run, local cancel, setup probes, safe file access.
+- [x] Scaffold VS Code extension for WSL with Run, cancel, logs.
+- [x] Compile TypeScript, build Vite frontend, and run JavaScript tests.
+- [ ] Compile/test Rust on Windows, package NSIS and confirm an actual prerelease artifact.
 
 ## Future scope — NOT delivered by this preview
 Full Swift LSP, diagnostics and navigation, app process termination on iPhone, network deployment transport, in-editor live preview, guided dependency installation, automated AI repair; Code-OSS fork and Expo support remain later decisions.

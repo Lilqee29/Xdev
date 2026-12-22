@@ -8,3 +8,5 @@ release/
 *.log
 .env*
 .DS_Store
+
+.tmp/
