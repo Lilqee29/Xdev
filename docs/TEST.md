@@ -119,8 +119,12 @@ Stop after three attempts at the same failure and add the redacted problem to `d
      1. **One-click USB Connect / Reset / Watchdog inside XDev Setup**: Integrate `usbipd list` → `attach` → `detach` (revert) + drop-timer and `LockdownClient.Error.muxError` auto-refresh directly into the XDev UI instead of manual PowerShell/WSL steps.
      2. **Clearer `opTimeout` & `muxError` guidance**: Detect `opTimeout` / `muxError` in both XDev and `xdev-mcp` and show a single-click "Refresh USB & Retry" action; ignore `[Provisioning] ...%` progress lines in `parseBuildDiagnostics`.
      3. **Document `swiftly` direct-toolchain symlinks** in XDev Setup so `wsl.exe --exec swift` works out of the box.
-6. **Wireless experimental verification (`V07` — 2026-12-22)**:
+6. **Wireless experimental verification (`V07` + capability probe — 2026-12-22)**:
    - [x] Installed `pymobiledevice3 11.82.0` on Windows host and fixed `xdev_device_status` (`--help` probe instead of `--version`; verified `available: true`, `host: "host"`).
    - [x] **`V07` Wireless discovery & trusted read (USB unplugged)**: `pymobiledevice3 bonjour mobdev2` discovered `iPhone14,5` on local Wi-Fi, and `pymobiledevice3 lockdown info --mobdev2` returned `ProductVersion: 27.2.1` (discovery/read proven; no private identifiers logged).
+   - *Wireless tunnel & CoreDevice findings (`V08` / `V09`)*:
+     - `pymobiledevice3 remote browse` returned `{"usb": [], "wifi": []}` (no RemotePairing record on Windows host yet; existing pairing record lives inside WSL).
+     - `pymobiledevice3 apps list --mobdev2` failed with `Device is not paired.` on Windows host.
+     - `pymobiledevice3 developer core-device screen-capture screenshot` and `display serve-web` support `--remotepairing` (userspace Wi-Fi tunnel, no root/admin) and `remote pair-host` (iOS 27+) once paired on the host.
 7. **Still pending physical iPhone verification**:
    - [ ] Desktop **Run project** (`D03`), tap interaction (`D04`), MCP `xdev_run` (`D08`), wireless deploy (`V08`), and screenshot/mirroring (`V02`–`V05`, `V09`).
