@@ -1,5 +1,5 @@
 name: Windows preview
-# Revision 3: build and test XDev 0.1.1 personal workspace.
+# Revision 4: retry XDev 0.1.1 after Windows module resolution fix.
 on:
   push:
     branches: [main]
