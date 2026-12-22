@@ -77,7 +77,8 @@ pub fn project_command(project: &Path, build_only:bool) -> Result<Command, Strin
 pub fn tool_probe(project: Option<&Path>, program: &str, args: &[&str]) -> bool {
     let command = if cfg!(windows) {
         let target = project.and_then(Path::to_str).and_then(|p| wsl_target(p).ok());
-        wsl_command(target.as_ref(), program, args, false)
+        let resolved=if program=="swift"{crate::swift_tools::executable(target.as_ref().and_then(|t|t.distribution.as_deref()),program)}else{program.to_owned()};
+        wsl_command(target.as_ref(), &resolved, args, false)
     } else {
         let mut cmd = Command::new(program);
         cmd.args(args);
@@ -94,7 +95,8 @@ fn contains_darwin_sdk(bytes: &[u8]) -> bool {
 pub fn ios_sdk_present(project: Option<&Path>) -> bool {
     let mut command = if cfg!(windows) {
         let target = project.and_then(Path::to_str).and_then(|p| wsl_target(p).ok());
-        wsl_command(target.as_ref(), "swift", &["sdk", "list"], false)
+        let swift=crate::swift_tools::executable(target.as_ref().and_then(|t|t.distribution.as_deref()),"swift");
+        wsl_command(target.as_ref(), &swift, &["sdk", "list"], false)
     } else {
         let mut cmd = Command::new("swift");
         cmd.args(["sdk", "list"]);

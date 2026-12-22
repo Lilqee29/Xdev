@@ -1,6 +1,6 @@
 //! Parse only; no source execution, project build scripts, or raw compiler logs.
 use serde::Serialize;
-use std::{io::{Read,Write},process::{Command,Stdio},sync::mpsc,thread,time::{Duration,Instant}};
+use std::{io::{Read,Write},process::Stdio,sync::mpsc,thread,time::{Duration,Instant}};
 #[derive(Serialize,Debug,PartialEq)]
 pub(crate) struct Diagnostic { line:u32, column:u32, severity:String, message:String }
 #[derive(Serialize)]
@@ -23,8 +23,7 @@ fn parse_diagnostics(text:&str)->Vec<Diagnostic>{
 }
 fn run(content:String,distro:Option<String>)->Result<CheckResult,String>{
     if content.len()>2*1024*1024{return Err("Source exceeds 2 MiB.".into());}
-    let mut cmd=if cfg!(windows){let mut c=Command::new("wsl.exe");if let Some(d)=distro{c.args(["--distribution",&d]);}c.args(["--exec","swiftc"]);c}else{Command::new("swiftc")};
-    #[cfg(windows)] {use std::os::windows::process::CommandExt;cmd.creation_flags(0x08000000);}
+    let mut cmd=crate::swift_tools::command(distro.as_deref(),None,"swiftc");
     let mut child=cmd.args(["-frontend","-parse","-"]).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn().map_err(|_|"Swift compiler unavailable. Complete WSL and Swift setup.")?;
     let (Some(mut input),Some(err))=(child.stdin.take(),child.stderr.take())else{let _=child.kill();let _=child.wait();return Err("Compiler pipes unavailable.".into());};
     thread::spawn(move||{let _=input.write_all(content.as_bytes());});

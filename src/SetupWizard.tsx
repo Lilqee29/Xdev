@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
-import { Activity, ArrowRight, Cable, Check, ChevronRight, CircleAlert, CloudDownload, FolderOpen, LoaderCircle, LockKeyhole, Settings2, Smartphone, Wifi } from 'lucide-react';
+import { Activity, ArrowRight, Check, ChevronRight, CircleAlert, CloudDownload, FolderOpen, LoaderCircle, LockKeyhole, Settings2, Smartphone, Wifi } from 'lucide-react';
 import './SetupWizard.css';
+import { DeviceLab } from './DeviceLab';
 
 type Result = { name:string; ok:boolean; detail:string };
 type StageResult = { state:'skipped'|'cancelled'|'staged'|'already_staged'; message:string; path:string|null; version:string|null; sha256:string|null };
@@ -69,7 +70,7 @@ export function SetupWizard({checks,checking,demo,onScan,onFinish,onUpdates}: Pr
     </>}
     {step===2&&<>
       <div className="setup-section-head"><div><h2>Connect your iPhone</h2><p>Reuse your working USB setup. Wireless deployment still requires hardware validation.</p></div><Smartphone size={30}/></div>
-      <div className="setup-guide-list"><div className="setup-guide"><Cable size={24}/><div><strong>USB</strong><p>Connect an unlocked phone, confirm Trust and attach it to WSL using your existing USBIPD workflow. Then open your Hello project and Run.</p></div><span className="badge green">CLI baseline</span></div><div className="setup-guide"><Wifi size={24}/><div><strong>Wi-Fi</strong><p>Wireless pairing, deployment and live preview are separate capabilities. Keep USB until the wireless path is validated.</p></div><span className="badge amber">Experimental</span></div></div>
+      <DeviceLab demo={demo}/><div className="setup-guide-list"><div className="setup-guide"><Wifi size={24}/><div><strong>Wi-Fi</strong><p>Wireless pairing, deployment and live preview are separate capabilities. Keep USB until the wireless path is validated.</p></div><span className="badge amber">Experimental</span></div></div>
       <p className="page-note">Finishing setup opens the workspace. It does not mark untested hardware features as working or install missing system software.</p>
       <div className="setup-bottom"><button className="button ghost" onClick={()=>setStep(1)}>Back</button><button className="button ghost" onClick={onUpdates}>xtool updates</button><button className="button primary" onClick={onFinish}>Open workspace <ArrowRight size={16}/></button></div>
     </>}

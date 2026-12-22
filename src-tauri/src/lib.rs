@@ -8,6 +8,8 @@ mod syntax_check;
 mod language_server;
 mod scratch_run;
 mod project_search;
+mod device_lab;
+mod swift_tools;
 
 use serde::Serialize;
 use std::{path::PathBuf, process::Child, sync::{Arc, Mutex}, thread, time::Duration};
@@ -231,7 +233,7 @@ pub fn start() {
                 .build()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![choose_project, create_project, create_file, refresh_files, read_file, save_file, run, build_project, stop, setup_check, syntax_check::check_swift, language_server::lsp_start, language_server::lsp_send, language_server::lsp_poll, language_server::lsp_stop, scratch_run::run_swift_scratch, project_search::search_project, upstream::check_xtool_updates, setup_download::stage_xtool, formatter::format_swift])
+        .invoke_handler(tauri::generate_handler![choose_project, create_project, create_file, refresh_files, read_file, save_file, run, build_project, stop, setup_check, device_lab::device_report, device_lab::device_switch, syntax_check::check_swift, language_server::lsp_start, language_server::lsp_send, language_server::lsp_poll, language_server::lsp_stop, scratch_run::run_swift_scratch, project_search::search_project, upstream::check_xtool_updates, setup_download::stage_xtool, formatter::format_swift])
         .on_window_event(|window, event| {
             if window.label() == "main" && matches!(event, WindowEvent::Destroyed) {
                 language_server::stop_all(&window.state::<language_server::LspState>());

@@ -78,3 +78,9 @@ Opt-in WSL SourceKit-LSP, completion, hover, semantic markers, project-local nav
 ## 0.5.0 — Agent-ready workspace synchronization (source preview)
 
 Author: ChatGPT · 22 December 2026. Active-file polling, focus/manual refresh, external change review with Monaco diff, and native expected-version save guards. 28 JavaScript tests and mocked native browser smoke passed. Rust/Windows build and installer availability pending; no public release published. [Technical notes](docs/WORKSPACE-SYNC.md).
+
+## 0.6.0 — Device Connection & Reliability (candidate)
+- Device Lab in Setup → Connect: USB ownership, Windows USB mux, WSL USB/mux/device count, user-confirmed attach/detach and opt-in polling.
+- Swiftly fallback in WSL and native Swift scratch formatting.
+- MCP 0.2.1 corrects false USB attach success and provisioning progress errors.
+- [Retest plan](docs/DEVICE-LAB.md). Windows build and real-device validation are separate gates; no release or installer success is assumed.

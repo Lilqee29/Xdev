@@ -143,14 +143,15 @@ export interface UsbipdDevice {
 export function parseUsbipdList(output: string): UsbipdDevice[] {
   const devices: UsbipdDevice[] = [];
   for (const line of output.split(/\r?\n/)) {
+    if (line.trim().startsWith("Persisted:")) break;
     const match = line.match(
-      /^\s*(\d+-\d+)\s+([0-9a-fA-F]{4}:[0-9a-fA-F]{4})\s+(.+?)\s+(Not shared|Shared|Attached)\s*$/,
+      /^\s*(\d+-\d+)\s+([0-9a-fA-F]{4}:[0-9a-fA-F]{4})\s+(.+?)\s+(Not shared|Shared(?: \(forced\))?|Attached)\s*$/,
     );
     if (!match) continue;
     const busId = match[1]!;
     const vidPid = match[2]!.toLowerCase();
     const name = match[3]!.trim();
-    const state = match[4] as UsbipdDevice['state'];
+    const state = (match[4] === 'Shared (forced)' ? 'Shared' : match[4]) as UsbipdDevice['state'];
     const isApple = vidPid.startsWith('05ac:') || /iphone|ipad|apple/i.test(name);
     devices.push({ busId, vidPid, name, state, isApple });
   }
@@ -190,7 +191,10 @@ export function parseBuildDiagnostics(lines: string[]): BuildDiagnostic[] {
     }
 
     const lower = line.toLowerCase();
-    if (lower.includes('no device') || lower.includes('unable to find a destination') || lower.includes('trust')) {
+    if (/^\s*\[provisioning\]\s*\d+(?:\.\d+)?%\s*$/i.test(line)) continue;
+    if (lower.includes('muxerror') || lower.includes('optimeout')) {
+      diagnostics.push({ severity: 'error', message: line, hint: 'Check USB ownership, device listing and mux health. A driver or service being present is not proof of device access.' });
+    } else if (lower.includes('no device') || lower.includes('unable to find a destination') || lower.includes('trust')) {
       diagnostics.push({
         severity: 'error',
         message: line,

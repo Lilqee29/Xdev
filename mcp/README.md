@@ -1,4 +1,4 @@
-# Xdev-mcp (v0.2.0)
+# Xdev-mcp (v0.2.1)
 
 Standalone Model Context Protocol (MCP) server that gives AI agents controlled access to XDev project, Swift, SourceKit-LSP, `xtool`, and optional device screenshot workflows—kept and documented separately inside `mcp/`.
 
@@ -21,7 +21,7 @@ Standalone Model Context Protocol (MCP) server that gives AI agents controlled a
 | Build/Run | `xdev_cancel_job` | Cancel the running `xtool` job and clean up its process tree | Destructive |
 | Device | `xdev_device_status` | Check `pymobiledevice3` and detect connected iPhones (redacted) | Read-only |
 | Device | `xdev_usb_list` | List Windows USBIPD devices and highlight Apple iPhones | Read-only |
-| Device | `xdev_usb_attach` | Attach a USBIPD device (by BUSID) to WSL and verify `lsusb` + `usbmuxd` | Required |
+| Device | `xdev_usb_attach` | Attach an already-shared iPhone and verify ownership, `lsusb` + `usbmuxd` | Required |
 | Device | `xdev_usb_detach` | Revert/detach a USBIPD device from WSL back to Windows | Required |
 | Device | `xdev_screenshot` | Capture a PNG into the approved screenshot dir and return native MCP image content | Required |
 | LSP | `xdev_lsp_definition` | Project-scoped SourceKit-LSP `textDocument/definition` | Read-only |
@@ -72,3 +72,6 @@ Or add manually to your MCP client config:
 - `XDEV_MCP_SCREENSHOT_DIR`: Optional approved base directory for `xdev_screenshot` (defaults to `<activeProject>/.xdev-screenshots` or OS temp `xdev-mcp-screenshots`).
 
 See [docs/DESIGN.md](docs/DESIGN.md) and [docs/PROGRESS.md](docs/PROGRESS.md).
+
+### 0.2.1 device reliability
+USB attach no longer binds devices automatically. Device checks query host and WSL separately. A failed or empty mux probe is not a successful connection. Screenshot transport still needs hands-on validation.

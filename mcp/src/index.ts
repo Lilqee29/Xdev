@@ -62,7 +62,7 @@ function getApprovedScreenshotBaseDir(): string {
 
 const server = new McpServer({
   name: 'xdev-mcp',
-  version: '0.2.0',
+  version: '0.2.1',
 });
 
 async function checkSensitivePermission(
@@ -411,7 +411,7 @@ server.tool(
 
 server.tool(
   'xdev_usb_attach',
-  'Attach a USBIPD device (by BUSID) to WSL and verify lsusb + usbmuxd with full logs. Requires approval.',
+  'Attach an already-shared iPhone (by BUSID) to WSL and verify USB ownership, lsusb and usbmuxd. Requires approval; never binds drivers.',
   {
     busId: z.string().regex(/^\d+-\d+$/).describe('USBIPD BUSID (e.g. 1-7) from xdev_usb_list.'),
     distribution: z.string().optional().describe('Optional WSL distribution name.'),
@@ -424,6 +424,7 @@ server.tool(
       if (!gate.allowed) {
         return structuredResult({ ok: false, approvalRequired: true, error: gate.reason }, true);
       }
+      if (jobs.getStatus().state === "running") return structuredResult({ ok: false, error: "Stop the active MCP build or run before switching USB ownership." }, true);
       const result = await attachUsbDevice(busId, distribution);
       return structuredResult({ ...result }, !result.ok);
     } catch (err) {
@@ -446,6 +447,7 @@ server.tool(
       if (!gate.allowed) {
         return structuredResult({ ok: false, approvalRequired: true, error: gate.reason }, true);
       }
+      if (jobs.getStatus().state === "running") return structuredResult({ ok: false, error: "Stop the active MCP build or run before switching USB ownership." }, true);
       const result = await detachUsbDevice(busId);
       return structuredResult({ ...result }, !result.ok);
     } catch (err) {

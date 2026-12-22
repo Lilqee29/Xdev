@@ -65,3 +65,6 @@ Based on live Windows/WSL/iPhone QA (`docs/TEST.md`):
 - [ ] **Actionable USB/xtool recovery**: Detect `LockdownClient.Error.muxError` and `opTimeout` with a single-click **Refresh USB & Retry** action; filter `[Provisioning] ...%` progress lines out of `parseBuildDiagnostics` in `mcp/src/parsers.ts`.
 - [ ] **Simplified workspace & MCP polish**: Exclude `xtool/` build artifacts from `list_files`, clarify **Run Script** (terminal `print()`) vs **Run on iPhone** (SwiftUI app) in the toolbar, and warm up `sourcekit-lsp` for `xdev_lsp_hover` / `xdev_lsp_definition`.
 - [ ] **Experimental Wireless Lab (building on `V07` pass)**: Test `pymobiledevice3` wireless developer tunnel + `serve-web` (`V04`, `V05`, `V09`), wireless `xdev_screenshot` (`V02`, `V03`), and wireless deployment feasibility (`V08`), keeping USB as the reliable baseline.
+
+### 0.6.0 candidate implementation status
+See [Device Lab](DEVICE-LAB.md) for implemented scope and verification. USB ownership controls and redacted layer-by-layer checks are implemented in source; automatic retry, driver remediation, wireless transport, screen capture, and full hardware validation remain open.

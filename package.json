@@ -1,6 +1,6 @@
 {
   "name": "xdev-desktop",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "description": "Native Windows workspace for iOS development via xtool and WSL",

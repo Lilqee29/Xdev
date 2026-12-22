@@ -18,8 +18,9 @@ fn command(path:&Path,program:&str)->Result<Command,String>{
     if cfg!(windows){
         let t=crate::xtool::wsl_target(path.to_str().ok_or("Unsupported project path.")?)?;
         let mut c=Command::new("wsl.exe");
-        if let Some(d)=t.distribution{c.args(["--distribution",&d]);}
-        c.args(["--cd",&t.directory,"--exec",program]);
+        if let Some(d)=&t.distribution{c.args(["--distribution",d]);}
+        let resolved=if program=="sourcekit-lsp"{crate::swift_tools::executable(t.distribution.as_deref(),program)}else{program.to_owned()};
+        c.args(["--cd",&t.directory,"--exec",&resolved]);
         #[cfg(windows)] {use std::os::windows::process::CommandExt;c.creation_flags(0x08000000);}
         Ok(c)
     }else if cfg!(target_os="linux"){let mut c=Command::new(program);c.current_dir(path);Ok(c)}

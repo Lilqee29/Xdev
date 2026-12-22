@@ -10,7 +10,7 @@ fn safe_component(name: &str) -> bool {
     !name.is_empty() && !name.starts_with('.') && !name.contains(['\\', ':'])
         && !name.chars().any(|c| c.is_control())
         && !name.ends_with(['.', ' '])
-        && !matches!(lower.as_str(), "node_modules" | "build" | "dist" | "target" | "credentials" | "secrets")
+        && !matches!(lower.as_str(), "xtool" | "node_modules" | "build" | "dist" | "target" | "credentials" | "secrets")
         && !lower.contains("password") && !lower.contains("credential") && !lower.contains("secret")
         && !lower.contains("token") && !lower.contains("keychain")
 }

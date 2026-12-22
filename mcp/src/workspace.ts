@@ -112,7 +112,7 @@ const RESERVED_WINDOWS_NAMES = new Set([
 ]);
 
 const SKIPPED_DIRS = new Set([
-  'node_modules', 'build', 'dist', 'target', 'credentials', 'secrets',
+  'xtool', 'node_modules', 'build', 'dist', 'target', 'credentials', 'secrets',
 ]);
 
 const ALLOWED_EXTENSIONS = new Set([

@@ -100,3 +100,6 @@ Implemented opt-in scoped SourceKit-LSP stdio bridge, native WSL cwd/URI resolut
 ## 0.5.0 — Agent-ready workspace synchronization
 Author: ChatGPT (lead agent) · 2026-12-22.
 MCP work left untouched for parallel agents. Added active-file polling and focus/manual refresh, external change flags, Monaco side-by-side review, exact-version guarded Rust saves and save-all. 28 JavaScript tests passed; mocked native Chromium smoke verified external edit, diff, keep editor, stale save refusal and disk reload. First browser attempt could not connect to separately launched server; running server and test in the same shell fixed it. Rust compiler unavailable locally; native CI and physical device gates remain. No automatic merge or cross-process locking. See WORKSPACE-SYNC.md.
+
+## 0.6.0 reliability update — ChatGPT, 2026-12-22
+Source changes based on the owner’s USB troubleshooting and session log. See [Device Lab](DEVICE-LAB.md) for fixes, limits, and retest order. The existing 0.5.0 main branch remains the known baseline until the candidate is verified.
