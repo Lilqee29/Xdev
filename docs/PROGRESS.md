@@ -34,3 +34,5 @@ The original system Chromium wrapper lacked its actual binary. I installed test-
 
 ## Windows CI attempt 1 — failure diagnosed and fixed
 Run 50936947356 passed the Windows frontend compile/build and all five JavaScript tests. Rust compilation failed with E0308 in `workspace.rs` `save_text`: the final `sync_all().map_err(...)` expression returned `Result<(), &str>` instead of `Result<(), String>`. Changed the fixed error message to `.to_owned()`; this preserves the operation, error handling, and all tests. Retrying Windows build with the same read-only artifact permissions. No installer was produced by the failed run.
+
+Retry run: https://github.com/Lilqee29/Xdev/actions/runs/50937743740 (commit a083c4d). The second build has passed the frontend and extension checks and is testing the corrected Rust source. The Actions artifact is the installer delivery path if the job succeeds. No automatic release publishing permission was granted.
