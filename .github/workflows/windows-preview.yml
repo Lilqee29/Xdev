@@ -1,5 +1,5 @@
 name: Windows preview
-# Revision 2: retry native compilation after correcting the Rust error type.
+# Revision 3: build and test XDev 0.1.1 personal workspace.
 on:
   push:
     branches: [main]
