@@ -102,5 +102,10 @@ Stop after three attempts at the same failure and add the redacted problem to `d
    - *Fix*: Use **New project** (or add `Package.swift`, `xtool.yml`, and `Sources/<Name>/...`). After scaffolding `XDevQATest`, `xtool dev build` compiled `XDevQATest.app` in 23.71s.
 3. **Optional tools (`usbmuxd` / `pymobiledevice3`)**:
    - *Observed*: `USB passthrough` (USBIPD) and `xtool` detected; `USB mux` (`usbmuxd`) and `Device tools` (`pymobiledevice3`, `V01`: `available: false`) were not detected.
-4. **Still pending physical iPhone verification**:
+4. **Live `XDevQATest` MCP tool sweep (`xdev-mcp 0.2.0`)**:
+   - *Passed*: `xdev_open_project`, `xdev_check_setup`, `xdev_check_swift`, `xdev_format_swift` (`apply: false`), `xdev_lsp_completion` (`hasItems: true`), `xdev_build` (`Build complete! (1.81 secs)` incremental).
+   - *Observed limitation — `xdev_lsp_hover` & `xdev_lsp_definition` returned `result: null`*: Because `querySourceKitLsp` spawns a fresh one-shot `sourcekit-lsp` process per call and queries immediately after `didOpen`, background indexing / BSP warm-up has not completed yet.
+   - *Observed limitation — `xdev_list_files` includes `xtool/*.app/Info.plist`*: After `xtool dev build` writes `xtool/XDevQATest.app/`, `xtool` is not in `SKIPPED_DIRS`, so `xtool/XDevQATest.app/Info.plist` appears in project file listings.
+   - *Observed — `xdev_screenshot` (`V02`)*: Returned `isError: true` with actionable guidance because `pymobiledevice3` is not installed (`available: false`, `host: "none"`).
+5. **Still pending physical iPhone verification**:
    - [ ] Desktop **Run project** (`D03`), tap interaction (`D04`), USB unplug recovery (`D07`), MCP `xdev_run` (`D08`), and screenshot/mirroring (`V02`–`V09`).
