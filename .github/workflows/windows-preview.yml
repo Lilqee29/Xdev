@@ -1,5 +1,5 @@
 name: Windows preview
-# Revision 5: build 0.1.2 Midnight workspace and xtool release monitor.
+# Revision 6: editor interoperability 0.2.0.
 on:
   push:
     branches: [main]
