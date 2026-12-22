@@ -5,6 +5,7 @@ import { Activity, ArrowRight, Check, ChevronRight, CircleAlert, CloudDownload, 
 import './SetupWizard.css';
 import { DeviceLab } from './DeviceLab';
 import { DeviceTools } from './DeviceTools';
+import { SetupPrompt } from './SetupPrompt';
 
 type Result = { name:string; ok:boolean; detail:string };
 type StageResult = { state:'skipped'|'cancelled'|'staged'|'already_staged'; message:string; path:string|null; version:string|null; sha256:string|null };
@@ -20,6 +21,9 @@ const guides = [
 export function SetupWizard({checks,checking,demo,onScan,onFinish,onUpdates,onConnections}: Props) {
   const [step,setStep] = useState(0);
   useEffect(()=>{document.querySelector('.page-scroll')?.scrollTo({top:0});},[step]);
+  const [prompts,setPrompts]=useState(false);
+  const [activating,setActivating]=useState(false);
+  const [activation,setActivation]=useState('');
   const [fetching,setFetching] = useState(false);
   const [staged,setStaged] = useState<StageResult|null>(null);
   const [error,setError] = useState('');
@@ -37,11 +41,18 @@ export function SetupWizard({checks,checking,demo,onScan,onFinish,onUpdates,onCo
   const ready = checks ? requiredNames.filter(name=>checks.some(item=>item.name===name&&item.ok)).length : 0;
   const download = async () => {
     if (demo || fetching || !host?.ok || xtool?.ok) return;
-    if (!window.confirm('Download the official xtool AppImage into a folder you choose? XDev will verify the GitHub SHA-256 digest and will not run or overwrite the download.')) return;
-    setFetching(true);setError('');setStaged(null);setProgress(null);
+    if (!window.confirm('Download the official xtool AppImage into a folder you choose? XDev will verify the GitHub SHA-256 digest and will not run or overwrite the download. Activation is a separate step.')) return;
+    setFetching(true);setError('');setActivation('');setStaged(null);setProgress(null);
     try { setStaged(await invoke<StageResult>('stage_xtool')); }
     catch(e){setError(String(e));}
     finally {setFetching(false);}
+  };
+  const activate=async()=>{
+    if(demo||activating||!staged?.path||!window.confirm('Install this verified xtool AppImage into your current WSL user’s ~/.local/bin? Existing files are never replaced. No administrator access or shell profile changes.'))return;
+    setActivating(true);setActivation('');setError('');
+    try{const r=await invoke<{ok:boolean;message:string}>('activate_xtool',{confirmed:true});setActivation(r.message);setStaged(null);onScan();}
+    catch(e){setError(String(e));setStaged(null);}
+    finally{setActivating(false);}
   };
   const copy = async (value:string, name:string) => {
     try { await navigator.clipboard.writeText(value);setCopied(name); }
@@ -60,17 +71,20 @@ export function SetupWizard({checks,checking,demo,onScan,onFinish,onUpdates,onCo
     </>}
     {step===1&&<>
       <div className="setup-section-head"><div><h2>Tools &amp; download location</h2><p>Existing tools are kept. Download xtool only if its command was not detected.</p></div><button className="button ghost" onClick={()=>{setStep(0);onScan();}} disabled={demo||checking||fetching}>Rescan</button></div>
-      <div className="setup-install"><div className="setup-tool-icon"><CloudDownload size={25}/></div><div><h3>xtool</h3><p>{xtool?.ok?'Detected in your environment. No download or replacement is needed.':host?.ok?'Fetch the current stable AppImage for your WSL architecture. Choose the folder in the native dialog; XDev verifies the published SHA-256.':'Run the environment check first. XDev must be able to inspect WSL before fetching a missing tool.'}</p></div><button className="button primary" disabled={demo||fetching||checking||!host?.ok||!!xtool?.ok} onClick={()=>void download()}>{fetching?<LoaderCircle size={16} className="spin"/>:xtool?.ok?<Check size={16}/>:<FolderOpen size={16}/>} {xtool?.ok?'Skipped':fetching?'Fetching…':'Choose folder & fetch'}</button></div>
+      <div className="setup-install"><div className="setup-tool-icon"><CloudDownload size={25}/></div><div><h3>xtool</h3><p>{xtool?.ok?'Detected in your environment. No download or replacement is needed.':host?.ok?'Fetch the current stable AppImage for your WSL architecture. Choose the folder in the native dialog; XDev verifies the published SHA-256.':'Run the environment check first. XDev must be able to inspect WSL before fetching a missing tool.'}</p></div><button className="button primary" disabled={demo||fetching||activating||checking||!host?.ok||!!xtool?.ok} onClick={()=>void download()}>{fetching?<LoaderCircle size={16} className="spin"/>:xtool?.ok?<Check size={16}/>:<FolderOpen size={16}/>} {xtool?.ok?'Skipped':fetching?'Fetching…':'Choose folder & fetch'}</button></div>
       {fetching&&<div className="setup-download-progress" role="status"><progress max={progress?.total||1} value={progress?Math.min(progress.received,progress.total):undefined}/><span>{progress?Math.floor(Math.min(1,progress.received/Math.max(1,progress.total))*100)+'% downloaded':'Preparing download…'}</span></div>}
-      {staged&&<div role="status" className="setup-result"><strong>{staged.state==='staged'||staged.state==='already_staged'?'Verified file ready':staged.state==='skipped'?'Existing xtool kept':'Download cancelled'}</strong><p>{staged.message}</p>{staged.path&&<div className="setup-path"><code>{staged.path}</code><button className="button ghost" onClick={()=>void copy(staged.path!,'Path')}>{copied==='Path'?'Copied':'Copy path'}</button></div>}{staged.version&&<p>Release: {staged.version}</p>}{staged.sha256&&<p>SHA-256 verified against GitHub release metadata.</p>}{staged.path&&<p>Follow the official xtool instructions to rename the AppImage to <code>xtool</code>, make it executable, and add it to your Linux PATH. XDev has staged the file, not installed or run it.</p>}</div>}
+      {staged&&<div role="status" className="setup-result"><strong>{staged.state==='staged'||staged.state==='already_staged'?'Verified file ready':staged.state==='skipped'?'Existing xtool kept':'Download cancelled'}</strong><p>{staged.message}</p>{staged.path&&<div className="setup-path"><code>{staged.path}</code><button className="button ghost" onClick={()=>void copy(staged.path!,'Path')}>{copied==='Path'?'Copied':'Copy path'}</button></div>}{staged.version&&<p>Release: {staged.version}</p>}{staged.sha256&&<p>SHA-256 verified against GitHub release metadata.</p>}{staged.path&&<div><p>Activate into your WSL user’s local bin. XDev checks the file again, never overwrites an existing executable, and tests the CLI. Python 3 is required in WSL.</p><button className="button primary" disabled={demo||activating||checking} onClick={()=>void activate()}>{activating?"Activating…":"Activate verified xtool"}</button></div>}</div>}
       {error&&<p role="alert" className="page-note">{error}</p>}
+      {activation&&<p role="status" className="setup-result">{activation}</p>}
+      <div className="setup-guide"><div><strong>SDK and signing prompts</strong><p>Open the checklist for downloading the correct Apple archive, translating its path, and running the official setup securely.</p></div><button className="button primary" onClick={()=>setPrompts(v=>!v)}>{prompts?'Hide setup prompts':'Open setup prompts'}</button></div>
+      {prompts&&<SetupPrompt demo={demo} xtoolReady={!!xtool?.ok} sdkReady={!!sdk?.ok} onScan={onScan}/>}
       <DeviceTools demo={demo}/><h3 className="subheading">Other prerequisites</h3>
       <div className="setup-guide-list">{guides.map(guide=>{const detected=checks?.find(item=>item.name===guide.check)?.ok;return <div className="setup-guide" key={guide.name}><div><strong>{guide.name}</strong><p>{detected?'Detected · no download needed.':guide.help}</p>{!detected&&<code className="setup-url">{guide.url}</code>}</div>{detected?<span className="badge green">Skipped</span>:<button className="button ghost" onClick={()=>void copy(guide.url,guide.name)}>{copied===guide.name?'Copied':'Copy guide link'}</button>}</div>})}</div>
       <div className="setup-guide"><div><strong>iOS SDK &amp; signing</strong><p>{sdk?.ok?'The darwin SDK is listed. Keep your existing SDK; compatibility and signing still need a real build check.':'Use your existing SDK if available, or follow xtool’s official interactive setup. A custom SDK identifier may require manual verification.'} Apple credentials remain outside XDev.</p><code className="setup-url">https://developer.apple.com/download/all/?q=Xcode</code></div><LockKeyhole size={20}/></div>
-      <div className="setup-bottom"><button className="button ghost" onClick={()=>setStep(0)}>Back</button><button className="button primary" disabled={fetching} onClick={()=>setStep(2)}>Continue <ArrowRight size={16}/></button></div>
+      <div className="setup-bottom"><button className="button ghost" onClick={()=>setStep(0)}>Back</button><button className="button primary" disabled={fetching||activating} onClick={()=>setStep(2)}>Continue <ArrowRight size={16}/></button></div>
     </>}
     {step===2&&<>
-      <div className="setup-section-head"><div><h2>Connect your iPhone</h2><p>Reuse your existing USB or Wi-Fi setup. The owner verified wireless installation from the command line; the new managed UI needs hardware testing.</p></div><Smartphone size={30}/></div>
+      <div className="setup-section-head"><div><h2>Connect your iPhone</h2><p>Reuse your existing USB or Wi-Fi setup. The owner verified wireless installation through XDev 0.8.1. Retest your own connection and deployment.</p></div><Smartphone size={30}/></div>
       <DeviceLab demo={demo}/><div className="setup-guide-list"><div className="setup-guide"><Wifi size={24}/><div><strong>Wi-Fi</strong><p>Pair, discover and connect from the dedicated device settings. USB remains available as a fallback.</p></div><button className="button primary" onClick={onConnections}>Wireless settings <ArrowRight size={15}/></button></div></div>
       <p className="page-note">Finishing setup opens the workspace. It does not mark untested hardware features as working or install missing system software.</p>
       <div className="setup-bottom"><button className="button ghost" onClick={()=>setStep(1)}>Back</button><button className="button ghost" onClick={onUpdates}>xtool updates</button><button className="button primary" onClick={onFinish}>Open workspace <ArrowRight size={16}/></button></div>

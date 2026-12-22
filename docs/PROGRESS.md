@@ -114,3 +114,5 @@ Author: ChatGPT (lead), wireless/backend, workspace UI and marketplace collabora
 Owner proved the Windows classic wireless pairing/tunnel/installation after a narrow temporary firewall rule and a signed WSL IPA build, with USB disconnected. See WIRELESS-BASELINE.md. Source implementation integrates that route, optional userspace mode, device settings, persistent panel sizing, protected progress, explicit USB sharing and pairing checks, opt-in isolated missing Windows device package installation and reviewed static Open VSX downloads. Existing MCP and editor workflows retained. See XDEV-080.md for problem/fix log and acceptance tests. Native Windows compilation and physical GUI hardware tests are separate gates.
 
 - 0.8.1 (ChatGPT): live Wi-Fi status and Run wait, interactive PTY terminal, clearer reviewed snippet installation; see docs/XDEV-081.md.
+
+- 0.8.2 (ChatGPT): clean setup activation and prompts, wireless transition check, general workspaces, monochrome icon; see docs/XDEV-082.md.

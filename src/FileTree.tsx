@@ -3,7 +3,7 @@ import { Braces, ChevronDown, ChevronRight, Code2, FileText, Folder, FolderOpen,
 import {buildTree, type TreeNode} from './fileHierarchy';
 export function FileIcon({path,size=15}:{path:string;size?:number}){
  const ext=path.split('.').at(-1)?.toLowerCase();
- const named:Record<string,{label:string;color:string}>={swift:{label:'S',color:'#ff9464'},ts:{label:'TS',color:'#63a9ff'},tsx:{label:'TS',color:'#63a9ff'},js:{label:'JS',color:'#ebcf6f'},jsx:{label:'JS',color:'#ebcf6f'},py:{label:'Py',color:'#79b8ef'},rs:{label:'Rs',color:'#e4a77b'},html:{label:'<>',color:'#f08f78'},css:{label:'#',color:'#a7a5ff'},md:{label:'M↓',color:'#a4b8ce'}};
+ const named:Record<string,{label:string;color:string}>={go:{label:'Go',color:'#70cbe4'},java:{label:'J',color:'#eaa77b'},cpp:{label:'C+',color:'#82aaff'},c:{label:'C',color:'#82aaff'},cs:{label:'C#',color:'#c7a5ed'},sql:{label:'DB',color:'#e3c18d'},kt:{label:'K',color:'#b8a4ff'},swift:{label:'S',color:'#ff9464'},ts:{label:'TS',color:'#63a9ff'},tsx:{label:'TS',color:'#63a9ff'},js:{label:'JS',color:'#ebcf6f'},jsx:{label:'JS',color:'#ebcf6f'},py:{label:'Py',color:'#79b8ef'},rs:{label:'Rs',color:'#e4a77b'},html:{label:'<>',color:'#f08f78'},css:{label:'#',color:'#a7a5ff'},md:{label:'M↓',color:'#a4b8ce'}};
  const item=ext&&named[ext];if(item)return <span className="lang-icon" style={{color:item.color,width:size}} aria-hidden="true">{item.label}</span>;
  const Icon=['json','plist','yml','yaml','toml'].includes(ext??'')?Braces:ext==='sh'?Terminal:ext==='txt'?FileText:Code2;
  return <Icon size={size} className={ext==='json'?'json-icon':'muted'}/>;

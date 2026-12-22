@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {X,FolderPlus,FilePlus2,Code2} from 'lucide-react';
 export type CreateKind='project'|'file'|'folder'|'scratch';
-export const allowedFile=/^[a-zA-Z0-9_][a-zA-Z0-9_. /-]*\.(swift|json|js|jsx|ts|tsx|css|html|md|txt|yaml|yml|rs|py|sh|toml)$/i;
+export const allowedFile=/^[a-zA-Z0-9_][a-zA-Z0-9_. /-]*\.(swift|json|js|jsx|ts|tsx|css|html|md|txt|yaml|yml|rs|py|sh|toml|ps1|c|h|cpp|hpp|cs|java|go|sql|xml|kt|vue|scss|bat|rb|php)$/i;
 export function validFile(path:string){return path.length<=180&&allowedFile.test(path)&&path.split('/').every(p=>p.length>0&&!p.startsWith('.')&&!p.endsWith('.')&&!p.endsWith(' ')&&!/password|credential|secret|token|keychain/i.test(p)&&!/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(p));}
 export function validFolder(path:string){return path.length<=180&&path.split("/").every(p=>/^[A-Za-z0-9_][A-Za-z0-9_. -]*$/.test(p)&&!p.endsWith(".")&&!p.endsWith(" ")&&!/password|credential|secret|token|keychain/i.test(p)&&!/^(con|prn|aux|nul|com[1-9]|lpt[1-9]|xtool|node_modules|build|dist|target)(?:\.|$)/i.test(p));}
 export function CreateDialog({kind,initialName,onClose,onCreate,busy}:{kind:CreateKind;initialName:string;onClose:()=>void;onCreate:(name:string)=>void;busy:boolean}){

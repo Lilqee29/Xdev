@@ -96,3 +96,7 @@ Author: ChatGPT · 22 December 2026. Skips 0.7.0 by owner request. Includes the 
 ## 0.8.1 development preview
 
 See [0.8.1 patch notes and Windows retest](docs/XDEV-081.md). No public release yet.
+
+## 0.8.2 development preview
+
+See [0.8.2 notes and reliability checklist](docs/XDEV-082.md).

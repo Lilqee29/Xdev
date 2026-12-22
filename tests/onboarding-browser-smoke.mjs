@@ -37,6 +37,10 @@ try {
       {name:'iOS SDK',ok:true,detail:'Mock darwin SDK detected'},
       {name:'xtool CLI',ok:installed,detail:installed?'Mock xtool detected':'Mock xtool missing'},
       {name:'USB mux',ok:true,detail:'Mock mux detected'}];
+    if(cmd==='activate_xtool')return {ok:true,message:'Mock activated xtool'};
+    if(cmd==='open_setup_page')return;
+    if(cmd==='choose_xcode_archive')return '/mnt/c/Example/Xcode.xip';
+    if(cmd==='open_xtool_setup')return {ok:true,message:'Mock secure console opened'};
     if(cmd==='stage_xtool')return {state:'staged',path:'C:\\Example\\xtool-1.0.0-x86_64.AppImage',message:'Mock verified staged result',version:'1.0.0',sha256:'a'.repeat(64)};
     if(cmd==='check_xtool_updates')return {installed:'1.0.0',stable:'1.1.0',prerelease:'2.0.0-beta.1',state:'available',message:'Mock update found'};
     throw new Error('Unknown mock command: '+cmd);
@@ -49,12 +53,23 @@ try {
   if(installed){
    assert.ok(await page.getByRole('button',{name:'Skipped',exact:true}).isDisabled());
    assert.equal(await page.evaluate(()=>window.__testCalls.filter(c=>c==='stage_xtool').length),0);
+   await page.getByRole('button',{name:'Open setup prompts'}).click();
+   await page.getByRole('button',{name:'Apple downloads'}).click();
+   await page.getByRole('button',{name:'Choose archive'}).click();
+   await page.getByText('/mnt/c/Example/Xcode.xip',{exact:true}).waitFor();
+   page.once('dialog',d=>d.accept());
+   await page.getByRole('button',{name:'Open setup console'}).click();
+   await page.getByText('Mock secure console opened').waitFor();
   }else{
    await page.screenshot({path:'.tmp/setup-tools-midnight.jpg',type:'jpeg',quality:85});
    page.once('dialog',d=>d.accept());
    await page.getByRole('button',{name:'Choose folder & fetch'}).click();
    await page.getByText('Mock verified staged result',{exact:true}).waitFor();
    assert.equal(await page.evaluate(()=>window.__testCalls.filter(c=>c==='stage_xtool').length),1);
+   page.once('dialog',d=>d.accept());
+   await page.getByRole('button',{name:'Activate verified xtool'}).click();
+   await page.getByText('Mock activated xtool').waitFor();
+   assert.equal(await page.evaluate(()=>window.__testCalls.filter(c=>c==='activate_xtool').length),1);
   }
   await page.getByRole('button',{name:'Continue'}).click();
   await page.getByRole('button',{name:'Open workspace'}).click();

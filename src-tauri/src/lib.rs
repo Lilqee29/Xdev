@@ -261,6 +261,8 @@ fn deployment_monitor(app: AppHandle, shared: SharedState) {
                 if !exit.success() {
                     let message = if matches!(&job.stage, JobStage::WifiLaunch) {
                         "Application installed, but automatic launch failed. Open the installed app on the iPhone."
+                    } else if matches!(&job.stage, JobStage::WifiInstall{..}) {
+                        "Signed IPA remains in the project xtool directory, but wireless installation failed. Reconnect in Settings and retry; XDev does not automatically retry an installation."
                     } else { "Development command failed. Inspect in-app progress, connection and setup. Private raw output is withheld." };
                     command_failed(&app, message);
                     return;
@@ -284,6 +286,10 @@ fn deployment_monitor(app: AppHandle, shared: SharedState) {
                         // Ensure the selected folder is still the same project before deployment.
                         if session.launch_path.as_deref().and_then(|p| workspace::canonical_root(p).ok()).as_ref() != session.root.as_ref() {
                             command_failed(&app, "Project location changed during the build. Open it again before deploying.");
+                            return;
+                        }
+                        if wireless::connected_target(&app.state::<wireless::WirelessState>()).ok().as_ref()!=Some(&target){
+                            command_failed(&app,"Signed IPA was packaged, but the wireless connection changed during the build. Reconnect in Settings, then retry. No installation was attempted.");
                             return;
                         }
                         let bundle_id = wireless::bundle_id(&artifact);
@@ -409,8 +415,8 @@ fn check(name: &str, ok: bool, yes: &str, no: &str) -> Check {
 async fn setup_check(state: State<'_, SharedState>) -> Result<Vec<Check>, String> {
     let path = state.0.lock().map_err(lock_error)?.launch_path.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let host_ok = if cfg!(windows) { xtool::wsl_probe() } else { cfg!(target_os = "linux") };
-        let mut results = vec![check("Host environment", host_ok, "WSL status command succeeded (or Linux native).", "Install WSL and configure a Linux distribution manually.")];
+        let host_ok = if cfg!(windows) { xtool::wsl_probe() && xtool::tool_probe(path.as_deref(),"uname",&["-s"]) } else { cfg!(target_os = "linux") };
+        let mut results = vec![check("Host environment", host_ok, "Linux execution verified in the selected WSL distribution (or Linux native).", "WSL needs a working Linux distribution. Open the WSL setup guide and finish the first launch.")];
         let probes: [(&str, &str, &[&str], &str, &str); 5] = [
             ("Swift CLI", "swift", &["--version"], "Swift version command succeeded.", "Install Swift in your chosen Linux distribution."),
             ("Swift SDK command", "swift", &["sdk", "list"], "SDK listing command succeeded; installed iOS SDK still needs verification.", "Configure the iOS SDK according to xtool documentation."),
@@ -429,7 +435,7 @@ async fn setup_check(state: State<'_, SharedState>) -> Result<Vec<Check>, String
                 "Install pymobiledevice3 in Windows, not only WSL, then refresh."));
         }
         results.push(check("iPhone deployment", false, "", "USB Hello World and the signed wireless IPA pipeline were demonstrated by the owner on real hardware. Retest GUI deployment."));
-        results.push(check("Wi-Fi and preview", false, "", "Windows wireless pairing, classic TCP tunnel, developer services, signed IPA upload and installation passed manually. Integrated workflow, userspace connection, preview and touch still need hardware tests."));
+        results.push(check("Wi-Fi and preview", false, "", "The owner confirmed the 0.8.1 workflow; verify it on this PC. Userspace connection, preview and touch remain separate tests."));
         results
     }).await.map_err(|_| "Setup check could not complete.".into())
 }
@@ -437,6 +443,7 @@ async fn setup_check(state: State<'_, SharedState>) -> Result<Vec<Check>, String
 pub fn start() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(SharedState::default())
         .manage(wireless::WirelessState::default())
         .manage(user_terminal::TerminalState::default())
@@ -454,7 +461,7 @@ pub fn start() {
                 .build()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![choose_project, create_project, create_file, create_folder, delete_file, refresh_folders, refresh_files, read_file, save_file, run, run_wireless, build_project, stop, setup_check, marketplace::marketplace_search, marketplace::marketplace_details, marketplace::marketplace_download, device_lab::device_report, device_lab::device_switch, device_lab::device_share, wireless::wireless_status, wireless::wireless_discover, wireless::wireless_pair, wireless::wireless_connect, wireless::wireless_disconnect, windows_tools::install_device_tools, windows_tools::device_tools_status, user_terminal::terminal_new, user_terminal::terminal_list, user_terminal::terminal_read, user_terminal::terminal_write, user_terminal::terminal_resize, user_terminal::terminal_close, syntax_check::check_swift, language_server::lsp_start, language_server::lsp_send, language_server::lsp_poll, language_server::lsp_stop, scratch_run::run_swift_scratch, project_search::search_project, upstream::check_xtool_updates, setup_download::stage_xtool, formatter::format_swift])
+        .invoke_handler(tauri::generate_handler![choose_project, create_project, create_file, create_folder, delete_file, refresh_folders, refresh_files, read_file, save_file, run, run_wireless, build_project, stop, setup_check, marketplace::marketplace_search, marketplace::marketplace_details, marketplace::marketplace_download, device_lab::device_report, device_lab::device_switch, device_lab::device_share, wireless::wireless_status, wireless::wireless_discover, wireless::wireless_pair, wireless::wireless_connect, wireless::wireless_disconnect, windows_tools::install_device_tools, windows_tools::device_tools_status, user_terminal::terminal_new, user_terminal::terminal_list, user_terminal::terminal_read, user_terminal::terminal_write, user_terminal::terminal_resize, user_terminal::terminal_close, syntax_check::check_swift, language_server::lsp_start, language_server::lsp_send, language_server::lsp_poll, language_server::lsp_stop, scratch_run::run_swift_scratch, project_search::search_project, upstream::check_xtool_updates, setup_download::stage_xtool, setup_download::activate_xtool, setup_download::open_setup_page, setup_download::choose_xcode_archive, setup_download::open_xtool_setup, formatter::format_swift])
         .on_window_event(|window, event| {
             if window.label() == "main" && matches!(event, WindowEvent::Destroyed) {
                 language_server::stop_all(&window.state::<language_server::LspState>());

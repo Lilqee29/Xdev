@@ -1,6 +1,6 @@
 [package]
 name = "xdev"
-version = "0.8.1"
+version = "0.8.2"
 description = "Native iOS development workspace for Windows"
 authors = ["XDev"]
 edition = "2021"
@@ -15,6 +15,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
 serde_json = "1"

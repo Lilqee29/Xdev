@@ -16,9 +16,9 @@ fn safe_component(name: &str) -> bool {
 }
 
 fn editable(name: &str) -> bool {
-    safe_component(name) && (name == "Package.resolved" || Path::new(name).extension()
+    safe_component(name) && (matches!(name, "Package.resolved" | "Dockerfile" | "Makefile" | "CMakeLists.txt") || Path::new(name).extension()
         .and_then(|e| e.to_str()).is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(),
-            "swift" | "md" | "txt" | "yml" | "yaml" | "plist" | "strings" | "entitlements" | "storyboard" | "xib" | "json" | "js" | "jsx" | "ts" | "tsx" | "html" | "css" | "rs" | "toml" | "py" | "sh")))
+            "swift" | "md" | "txt" | "yml" | "yaml" | "plist" | "strings" | "entitlements" | "storyboard" | "xib" | "json" | "js" | "jsx" | "ts" | "tsx" | "html" | "css" | "rs" | "toml" | "py" | "sh" | "ps1" | "c" | "h" | "cpp" | "hpp" | "cs" | "java" | "go" | "sql" | "xml" | "kt" | "vue" | "scss" | "bat" | "rb" | "php")))
 }
 
 fn is_link(meta: &fs::Metadata) -> bool {
