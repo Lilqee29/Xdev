@@ -80,3 +80,7 @@ These upstream source references were inspected during the incident; the exact i
 ![Developer-team registration check](screenshots/090-reliability-registration.jpg)
 
 ![Searchable FAQ](screenshots/090-reliability-faq.jpg)
+
+## RC1 follow-up: Stillfresh
+
+Unlike Wayfarer, Stillfresh has a real WidgetKit target. The owner confirmed the main app installed and launched over Wi-Fi, but the widget did not appear. Root cause is not known. See [hardware evidence](RC1-HARDWARE.md) and [public troubleshooting](TROUBLESHOOTING.md). The compiler failure was an incorrect SwiftUI Section initializer; protected output hid source locations. Both remain documented priorities, not resolved XDev features.

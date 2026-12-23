@@ -4,6 +4,7 @@ version = "1.0.0-rc.1"
 description = "Native iOS development workspace for Windows"
 authors = ["XDev"]
 edition = "2021"
+license = "MIT"
 
 [lib]
 name = "xdev_lib"

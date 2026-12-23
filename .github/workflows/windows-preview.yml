@@ -3,10 +3,10 @@ name: Windows preview
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/windows-preview.yml']
+    paths: ['.github/workflows/windows-preview.yml', 'LICENSE', 'scripts/copy-notices.mjs']
   pull_request:
     branches: [main]
-    paths: ['src/**', 'src-tauri/**', 'tests/**', 'package.json', 'package-lock.json', '.github/workflows/windows-preview.yml']
+    paths: ['src/**', 'src-tauri/**', 'tests/**', 'package.json', 'package-lock.json', 'LICENSE', 'scripts/copy-notices.mjs', '.github/workflows/windows-preview.yml']
   workflow_dispatch:
 permissions:
   contents: read

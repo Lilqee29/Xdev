@@ -4,7 +4,7 @@
 
 | Version | Status | Notes |
 | --- | --- | --- |
-| 1.0.0-rc.1 | Release candidate — Windows CI pending | [RC1 notes](docs/RELEASE-1.0.0-rc.1.md) |
+| 1.0.0-rc.1 | Release candidate — Windows CI and physical wireless launch verified | [RC1 notes](docs/RELEASE-1.0.0-rc.1.md) |
 | 0.9.0 | CI-verified testing candidate | [Candidate release notes](docs/RELEASE-0.9.0.md) · [Installer build](https://github.com/Lilqee29/Xdev/actions/runs/51400146841) |
 | 0.8.5 | Published pre-release | [Release](https://github.com/Lilqee29/Xdev/releases/tag/v0.8.5) |
 | 1.0 | Preparation | [Acceptance and publication checklist](docs/RELEASE-READINESS.md) |

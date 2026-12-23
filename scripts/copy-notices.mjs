@@ -1,7 +1,7 @@
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 const packages = ['react','react-dom','monaco-editor','@monaco-editor/react','@monaco-editor/loader','@tauri-apps/api','lucide-react','scheduler','jsonc-parser','fflate','@xterm/xterm','@xterm/addon-fit'];
-const out = [];
+const out = [`=== XDev ===\n${await readFile("LICENSE","utf8")}`];
 for (const name of packages) {
   const dir = join('node_modules',name);
   for (const candidate of ['LICENSE','LICENSE.txt','LICENSE.md','license','license.md','LICENSE-MIT','LICENSE-APACHE-2.0']) {

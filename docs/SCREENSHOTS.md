@@ -1,6 +1,16 @@
 # XDev screenshot gallery
 
-Original XDev interface, rendered in Chromium with the production frontend. Sample workspaces and mocked native results only; no phone connection or real signing is implied.
+## 1.0 RC1 — physical iPhone test
+
+Owner-provided screenshots from December 23, 2026. XDev 1.0 RC1 reports successful wireless install and launch; the on-demand iPhone screenshot shows Stillfresh. Widgets did not appear in the gallery, and backend sync remains untested.
+
+![Stillfresh dashboard on a physical iPhone](screenshots/rc1-stillfresh-today.webp)
+
+![Stillfresh settings, captured on demand](screenshots/rc1-stillfresh-settings.webp)
+
+## Earlier UI captures
+
+Original XDev interface rendered in Chromium with sample workspaces and mocked native results; no real phone connection is implied for the images below.
 
 ## 0.9.0 candidate
 | | |

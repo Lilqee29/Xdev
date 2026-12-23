@@ -4,28 +4,31 @@
   <p><strong>Build native iPhone apps from Windows.</strong></p>
   <p>A lightweight developer workspace for Swift, powered by Tauri, WSL and xtool.</p>
   <p>
-    <a href="https://github.com/Lilqee29/Xdev/releases"><img alt="Public preview v0.8.5" src="https://img.shields.io/badge/public%20preview-v0.8.5-24292f?style=flat-square"></a>
-    <a href="https://github.com/Lilqee29/Xdev/actions/runs/51400146841"><img alt="0.9.0 candidate Windows build passed" src="https://img.shields.io/badge/0.9.0%20candidate-CI%20passed-2f855a?style=flat-square"></a>
+    <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2f855a?style=flat-square"></a>
+    <a href="https://github.com/Lilqee29/Xdev/releases"><img alt="1.0 RC1 early access" src="https://img.shields.io/badge/1.0-RC1-24292f?style=flat-square"></a>
+    <a href="https://github.com/Lilqee29/Xdev/actions/runs/51418944370"><img alt="1.0 RC1 hardware-tested Windows build passed" src="https://img.shields.io/badge/RC1%20Windows-CI%20passed-2f855a?style=flat-square"></a>
     <img alt="Windows x64" src="https://img.shields.io/badge/platform-Windows%20x64-3570bb?style=flat-square">
     <img alt="Tauri and Rust" src="https://img.shields.io/badge/desktop-Tauri%20%2B%20Rust-24292f?style=flat-square">
   </p>
   <p><a href="https://github.com/Lilqee29/Xdev/releases">Download</a> · <a href="#quickstart">Quickstart</a> · <a href="docs/README.md">Documentation</a> · <a href="docs/RELEASE-READINESS.md">Road to 1.0</a></p>
 </div>
 
-![XDev 0.9.0 graphite editor, SwiftUI sample and optional device panel](docs/screenshots/090-quiet-editor.jpg)
+![XDev 1.0 RC1 on Windows with a real iPhone displaying Stillfresh after successful wireless installation](docs/screenshots/rc1-stillfresh-today.webp)
 
-> **Developer preview.** The public release is v0.8.5; 1.0.0-rc.1 is in preparation and requires its own Windows CI run; the earlier 0.9.0 candidate has passed automated QA. XDev is independent of Apple and Microsoft, requires a real iPhone for deployment, and is not a replacement for every Xcode feature.
+*Real maintainer test, December 23, 2026: native SwiftUI app installed and launched wirelessly; on-demand iPhone screenshot shown in XDev (not a simulator or live stream).*
+
+> **Developer preview.** Version 1.0 RC1 is our open-source early-access milestone. The exact RC1 build passed Windows CI and the maintainer installed and launched Stillfresh over Wi-Fi. This is not a stable-release guarantee; widgets and complete compiler diagnostics are known gaps. XDev is independent of Apple and Microsoft, requires a real iPhone for deployment, and is not a replacement for every Xcode feature.
 
 ## Download
 
 | Channel | Version | Get it |
 | --- | --- | --- |
-| Public preview | 0.8.5 | [GitHub release and checksum](https://github.com/Lilqee29/Xdev/releases/tag/v0.8.5) |
-| Release candidate | 1.0.0-rc.1 | [RC1 notes](docs/RELEASE-1.0.0-rc.1.md) · [Windows CI](https://github.com/Lilqee29/Xdev/actions/workflows/windows-preview.yml) (await successful matching build) |
-| Previous testing candidate | 0.9.0 | [Verified Windows installer artifact](https://github.com/Lilqee29/Xdev/actions/runs/51400146841/artifacts/17691962736) (GitHub sign-in may be required; time-limited artifact) |
-| Source | Development | [Open pull request #7](https://github.com/Lilqee29/Xdev/pull/7) |
+| 1.0 early access | 1.0.0-rc.1 | [GitHub releases](https://github.com/Lilqee29/Xdev/releases) · [Tested RC1 CI artifact](https://github.com/Lilqee29/Xdev/actions/runs/51418944370/artifacts/17698593428) (sign-in may be necessary) |
+| Previous preview | 0.8.5 | [GitHub release and checksum](https://github.com/Lilqee29/Xdev/releases/tag/v0.8.5) |
 
-Preview installers are unsigned; verify their source. The 0.9.0 candidate bundle is approximately 6.3 MB as an Actions ZIP, excluding your existing WSL, Swift and SDK toolchains.
+The Windows installer is unsigned and about 6.3 MB compressed, excluding WSL, Swift and Apple's SDK. Download only from this repository and verify the checksum on the release page when available. The tested CI artifact is time-limited.
+
+[What's new in 1.0 RC1](docs/RELEASE-1.0.0-rc.1.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Roadmap](docs/ROADMAP.md)
 
 ## A complete edit–build–deploy workflow
 
@@ -48,7 +51,7 @@ Also included: local team organization and scoped Git actions, compatible static
 
 [Explore the screenshot gallery →](docs/SCREENSHOTS.md)
 
-Screenshots are real browser-rendered UI captures with sample projects or mocked native responses. They are not evidence of physical device operation.
+Gallery images above are browser-rendered UI captures with sample projects or mocked responses; the lead RC1 screenshot is a separate physical-device capture.
 
 ## Quickstart
 
@@ -83,12 +86,14 @@ flowchart LR
 
 | Area | Evidence |
 | --- | --- |
-| Windows installer | 0.9.0 candidate CI passed, artifact verified present |
-| Wi-Fi, hotspot, app installation | Owner-confirmed on physical iPhone; latest candidate regression pending |
-| Wireless screenshot | Owner-confirmed on earlier preview |
+| Windows installer | 1.0 RC1 Windows CI passed; installer present and installed by maintainer |
+| Wi-Fi, hotspot, app installation | RC1 installed and launched Stillfresh wirelessly; earlier hotspot pass |
+| Wireless screenshot | RC1 real-device screenshot confirmed |
 | USB | WSL pairing and registration recovery verified; USB install reliability remains open |
 | Clean setup, SourceKit and Git publish | Implemented; additional real-machine acceptance pending |
-| WidgetKit, live stream, touch control | Future validation / development |
+| WidgetKit | Stillfresh extension did not appear in gallery; investigation open |
+| Detailed compiler errors | Known gap: managed output hides exact file/line; next priority |
+| Live stream, touch control, App Store publishing | Not implemented or verified | |
 
 [Release history](RELEASES.md) · [1.0 acceptance checklist](docs/RELEASE-READINESS.md) · [Technical test log](docs/TEST.md)
 
@@ -105,7 +110,7 @@ npm test
 npm run start
 ```
 
-Use `npm run dev` for the browser demo or `npm run dist:win` for an NSIS installer. The packaged installer is output under `src-tauri/target/release/bundle/nsis/`. The default branch may lag the testing candidate; see the download table.
+Use `npm run dev` for the browser demo or `npm run dist:win` for an NSIS installer. The packaged installer is output under `src-tauri/target/release/bundle/nsis/`. Use the version-matched release or CI artifact above for testing.
 
 ## Contribute
 
@@ -113,4 +118,4 @@ Read [contribution guidelines](CONTRIBUTING.md), [PR policy](docs/PULL-REQUEST-R
 
 **Created and maintained by Qoyum. ChatGPT contributed to development, research, tests and documentation.** See [contributor credits](docs/CREDITS.md) and [third-party notices](resources/third-party.md).
 
-XDev's repository does not yet have an explicit project-wide license; upstream components retain their own licenses. Do not infer a reuse license from repository visibility.
+Original XDev code and documentation are available under the [MIT License](LICENSE), as approved by the maintainer. Upstream components retain their own licenses; Apple SDKs, certificates and external tools are not relicensed or bundled by XDev.

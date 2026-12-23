@@ -2,6 +2,7 @@
   "name": "xdev-mcp",
   "version": "0.2.1",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Standalone MCP server giving AI agents controlled access to XDev project, Swift, SourceKit-LSP, and xtool workflows",
   "main": "dist/index.js",

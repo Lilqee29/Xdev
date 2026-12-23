@@ -14,12 +14,14 @@ A lightweight Windows workspace for editing, building and deploying Swift applic
 
 ## Evidence and limits
 
-Earlier 0.9.0 source passed 117 automated tests and 19 browser smoke suites, including Windows installer packaging. The owner reported successful testing; earlier real-phone tests included wireless pairing, IPA installation, hotspot and screen capture. These results do not prove this exact candidate or a clean machine works.
+Windows CI passed for RC1 (68 desktop/extension/MCP tests and 48 native Rust tests; build and installer packaging succeeded). On December 23 the maintainer compiled a corrected multi-file SwiftUI test app, Stillfresh, signed/installed and launched it wirelessly on a physical iPhone, and captured its screen in XDev. [Hardware test report](RC1-HARDWARE.md). Earlier 0.9.0 passed 19 browser smoke suites.
 
-RC1 requires a fresh successful Windows build, followed by installation and device regression tests. See [QA report](RC1-QA.md), [acceptance checklist](RELEASE-READINESS.md), [setup](../resources/windows-setup.md) and [deployment FAQ](DEPLOYMENT-FAQ.md).
+Known limitations: initial compiler error location was hidden by managed output; the Problems panel needs direct, safe build diagnostics. Stillfresh's widget did not appear. Real-device backend integration and third-party Swift packages remain unverified. Full VS Code extension execution, live mirroring/touch control, Simulator, and App Store submission are not supported or validated.
 
-The unsigned desktop installer does not bundle WSL, Swift or Apple's SDK. Full VS Code extension execution, iPhone touch control, live streaming, Simulator and WidgetKit deployment are not validated features. An Apple developer signing setup and compatible device are required for deployment.
+The unsigned desktop installer does not bundle WSL, Swift or Apple's SDK. Compatible tools, Apple developer signing configuration and a real iPhone are required. Follow [Windows setup](../resources/windows-setup.md), [troubleshooting](TROUBLESHOOTING.md) and [roadmap](ROADMAP.md).
 
 ## Distribution
 
-The public fallback is v0.8.5. RC1 is not stable 1.0. A maintainer can prepare a draft prerelease with the exact successful installer and SHA-256 checksum after review. Do not publish a stable release until the acceptance gate passes.
+1.0 RC1 is public early access, not stable 1.0. Original XDev code and docs are licensed under [MIT](../LICENSE); upstream projects keep their own licenses. The public fallback remains v0.8.5. Download the matching Windows installer and verify its checksum from GitHub Releases when available.
+
+Report reproducible issues without secrets at [GitHub Issues](https://github.com/Lilqee29/Xdev/issues/new/choose).

@@ -139,3 +139,5 @@ Author: ChatGPT. Owner verified 0.8.5 wireless screenshot capture. Applied the s
 - 0.9.0 release organization (ChatGPT): Windows run 51372717730 finished successfully; installer artifact 17679662439 exists. Rebuilt README, updated screenshot gallery, created architecture diagrams, documentation index, credits, release draft, acceptance matrix and GitHub issue forms. Stable 1.0 remains gated on owner acceptance and a version-matched installer.
 
 - 0.9.0 candidate release QA (ChatGPT): owner reported tests good. Verified all 162 tracked code/test files against commit 9402affa; local 69 tests, Windows 48 Rust tests, 19 browser smoke suites, compilation and packaging passed. No source or test changes. See RC1-QA.md for exact installer and limitations.
+
+- 1.0 RC1 public early access (ChatGPT): owner confirmed Stillfresh build, signing, install, launch and screenshot on a real iPhone following a SwiftUI Section fix. Widget gallery failed; backend sync and third-party libraries are not validated. MIT selected by maintainer. Added real-device screenshots, public troubleshooting, release notes and roadmap; no feature changes.

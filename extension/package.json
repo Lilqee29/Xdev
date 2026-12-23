@@ -5,6 +5,7 @@
   "version": "0.1.0-alpha.1",
   "publisher": "xdev-project",
   "private": true,
+  "license": "MIT",
   "engines": { "vscode": "^1.96.0" },
   "main": "./dist/src/extension.js",
   "categories": ["Other"],

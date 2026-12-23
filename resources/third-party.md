@@ -16,4 +16,4 @@ Preliminary engineering inventory, not a legal opinion. Verify the exact selecte
 
 Review generated dependency reports and third-party notices before a production release. The Xcode archive and Apple SDK are not XDev-owned assets; do not embed or redistribute them. Code-OSS, if later pursued, is a separate project decision, not a declaration that all proprietary VS Code assets or marketplace components can be reproduced.
 
-The supplied project rules forbid copying GPL code and require asking the owner before bundling any GPL tool. Calling a user-installed external executable is the current design direction, not a conclusive legal ruling about every distribution model. No license selection for original XDev code has been made by the research agent.
+The supplied project rules forbid copying GPL code and require asking the owner before bundling any GPL tool. Calling a user-installed external executable is the current design direction, not a conclusive legal ruling about every distribution model. On December 23, the maintainer selected [MIT](../LICENSE) for original XDev code and documentation. This does not change upstream licensing obligations.
