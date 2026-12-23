@@ -125,3 +125,5 @@ Owner proved the Windows classic wireless pairing/tunnel/installation after a na
 Author: ChatGPT. Owner verified 0.8.5 wireless screenshot capture. Applied the supplied PDF's general desktop split-view navigation and review principles; kept XDev's own visual identity and native backend. Added Home, command center, searchable settings, appearance options, local diff and improved snapshot controls. See [0.9.0 notes](XDEV-090.md). Windows/hardware regression remains a separate release gate.
 
 - 0.9.0 Studio refinement (ChatGPT): second design review, inset workspace, simplified editor chrome, redesigned home and searchable settings styling, optional navigation labels; see docs/XDEV-090.md.
+
+- 0.9.0 Quiet Settings Studio (ChatGPT): neutral-first palette, configurable chrome, editor controls and remappable command shortcuts. See docs/XDEV-090.md.

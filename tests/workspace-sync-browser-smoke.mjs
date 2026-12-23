@@ -1,6 +1,15 @@
 import { chromium as pw } from 'playwright-core';
 import chromium from '@sparticuz/chromium';
 import assert from 'node:assert/strict';
+// The quiet workspace keeps advanced actions and secondary destinations behind More.
+async function revealControl(page,name,navigation){
+ const control=page.getByRole('button',{name,exact:true});
+ if(!await control.isVisible()){
+  const trigger=navigation?page.getByRole('button',{name:'More navigation'}):page.locator('summary[aria-label="More editor actions"]');
+  await trigger.click();
+ }
+ return control;
+}
 const browser=await pw.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
 const page=await browser.newPage({viewport:{width:1440,height:900}});
 const errors=[];page.on('pageerror',e=>errors.push(String(e)));
@@ -38,7 +47,7 @@ try {
  await page.getByRole('button',{name:'Keep editor version',exact:true}).click();
  // A newer change after review must still prevent the write.
  await page.evaluate(()=>window.disk='let newer = 4\n');
- await page.getByRole('button',{name:'Save',exact:true}).click();
+ await (await revealControl(page,'Save',false)).click();
  await page.getByText(/Could not save file:.*File changed on disk/).waitFor();
  assert.equal(await page.evaluate(()=>window.disk),'let newer = 4\n');
  assert.equal(await page.evaluate(()=>window.writes.length),0);
@@ -46,7 +55,7 @@ try {
  await page.getByRole('button',{name:'Review changes',exact:true}).click();
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Use disk version',exact:true}).click();
  await page.getByText('Loaded the reviewed disk version.',{exact:true}).waitFor();
- assert.equal(await page.getByRole('button',{name:'Save',exact:true}).isDisabled(),true);
+ assert.equal(await (await revealControl(page,'Save',false)).isDisabled(),true);
  assert.deepEqual(errors,[]);
  console.log('PASS: external edit discovery, new file discovery, diff, local retention, stale-save rejection, and disk reload');
 } finally { await browser.close(); }

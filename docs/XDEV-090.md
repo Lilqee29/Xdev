@@ -57,3 +57,26 @@ Following the owner's feedback that the first preview did not yet feel premium, 
 | ![Studio welcome](screenshots/090-studio-welcome.jpg) | ![Initial welcome](screenshots/090-welcome.jpg) |
 
 These are local browser demo captures, not simulated native-device success. Native commands were not changed. The 0.8.5 release remains separate; Windows installer and physical regression still require verification.
+
+## Quiet palette and Settings Studio — third review
+Author: ChatGPT · 23 December 2026
+
+The owner requested better color theory, fewer icons and a complete settings experience. This iteration applies neutral graphite surfaces (#101113, #151619, #191b1e, #202226), mineral blue (#8eb9fa) for interaction, and distinct semantic status colors. Optional graphite, sea glass, blue and violet accents are persisted. The main navigation is reduced to Home, Workspace, Extensions and Settings; remaining destinations are reachable through More and the command center. Editor commands move to a labeled overflow menu, with an expanded-toolbar option. Stop is shown only while running; a hidden status bar still appears during an active build.
+
+Settings now cover General/startup, Appearance/visibility, Editor (font, line height, ligatures, minimap, wrapping, whitespace, cursor, scroll, indentation, line numbers, bracket behavior and format on save), Keyboard shortcuts, device deployment, USB, workspace/terminal, integrations and about. Existing imported editor options are edited in place, not duplicated. Shortcut bindings are limited to a validated set of alternate combinations or unassigned; duplicates are rejected, and terminal and modal input are excluded. This is a local native workspace, not a full VS Code settings or extension-host implementation.
+
+### References consulted
+- [Apple Human Interface Guidelines — Color](https://developer.apple.com/design/human-interface-guidelines/color/)
+- [Apple Human Interface Guidelines — Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode/)
+- [VS Code Settings](https://code.visualstudio.com/docs/configure/settings)
+- [VS Code source — settings editor](https://github.com/microsoft/vscode/blob/main/src/vs/workbench/contrib/preferences/browser/settingsEditor2.ts) and [keybindings editor](https://github.com/microsoft/vscode/blob/main/src/vs/workbench/contrib/preferences/browser/keybindingsEditor.ts). Reviewed architecture; no copied code or branding.
+- The exact Aya reference was not identified; use neutral-first color principles rather than claiming an Aya-specific reproduction.
+
+### Preview gallery
+| | |
+| --- | --- |
+| ![Quiet workspace](screenshots/090-quiet-editor.jpg) | ![Quiet home](screenshots/090-quiet-home.jpg) |
+| ![Editor settings](screenshots/090-quiet-settings.jpg) | ![Keyboard shortcuts](screenshots/090-quiet-shortcuts.jpg) |
+| ![Appearance and controls](screenshots/090-quiet-appearance.jpg) | ![Advanced actions](screenshots/090-quiet-menu.jpg) |
+
+Tests: 43 unit tests, compile, production build, quiet workspace/shortcut persistence browser smoke, refined workspace, mocked device capture and terminal. Windows packaging and physical device validation remain separate. Existing editor bundle size warning persists. No dependencies added.

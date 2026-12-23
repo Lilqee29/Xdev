@@ -8,7 +8,7 @@ import {
   Activity, ArrowDownToLine, ArrowRight, Cable, Check, ChevronDown, ChevronRight,
   CircleAlert, CircleHelp, Code2, Folder, FolderOpen,
   GitBranch, History, Layers3, LoaderCircle, LockKeyhole, Menu, Play, Save, Search,
-  Settings2, Smartphone, Square, Terminal, Wifi, X, Puzzle, UserRound, RefreshCw, CloudDownload, WandSparkles, FolderPlus, FilePlus2, FileSearch, ListChecks, Hammer, Columns2, CornerDownRight, PanelLeft, PanelRight, PanelBottom, House,
+  Settings2, Smartphone, Square, Terminal, Wifi, X, Puzzle, UserRound, RefreshCw, CloudDownload, WandSparkles, FolderPlus, FilePlus2, FileSearch, ListChecks, Hammer, Columns2, CornerDownRight, PanelLeft, PanelRight, PanelBottom, House, MoreHorizontal,
 } from 'lucide-react';
 
 import { Extensions, useSwiftSnippetProvider } from './ExtensionManager';
@@ -44,6 +44,7 @@ import './WorkspaceLayout.css';
 import {HomePage} from './HomePage';
 import {LocalChangeReview} from './LocalChangeReview';
 import {CommandCenter,type CommandItem} from './CommandCenter';
+import {loadStudio,saveStudio,shortcutForEvent,type StudioSettings} from './studioSettings';
 import {loadAppearance,saveAppearance,type Appearance} from './appearance';
 type Page = 'home' | 'settings' | 'mcp' | 'workspace' | 'setup' | 'releases' | 'progress' | 'extensions' | 'profile' | 'updates';
 type Project = { root: string; files: string[]; folders?: string[]; historyId?:string };
@@ -73,13 +74,13 @@ const editorTheme: BeforeMount = (m) => {
   m.editor.defineTheme('xdev', {
     base:'vs-dark', inherit:true, rules:[{token:'comment',foreground:'777f89'},{token:'keyword',foreground:'e6a3d8'},{token:'string',foreground:'f0b2a1'},{token:'number',foreground:'e5bb86'},{token:'type',foreground:'8cd4ce'},{token:'delimiter',foreground:'a9b0ba'},{token:'operator',foreground:'b7c8e0'}],
     colors: {
-      'editor.background': '#111319',
+      'editor.background': '#151619',
       'editor.foreground': '#e6e8ed',
       'editorLineNumber.foreground': '#666b75',
       'editorLineNumber.activeForeground': '#c3c9d2',
       'editorCursor.foreground': '#8fc5ff',
       'editor.selectionBackground': '#253c51',
-      'editor.lineHighlightBackground': '#1c2028',
+      'editor.lineHighlightBackground': '#232529',
       'editorIndentGuide.background1': '#24262b',
       'editorIndentGuide.activeBackground1': '#466681',
     },
@@ -100,6 +101,9 @@ export default function App() {
   const [localReview,setLocalReview]=useState('');
   const [explorerView,setExplorerView]=useState<'files'|'changes'>('files');
   const [appearance,setAppearance]=useState(loadAppearance);
+  const [studio,setStudio]=useState(loadStudio);
+  const [moreNav,setMoreNav]=useState(false);
+  const updateStudio=(next:StudioSettings)=>{if(saveStudio(next))setStudio(next);else setNotice("Settings could not be saved.");};
   const updateAppearance=(next:Appearance)=>{setAppearance(next);if(!saveAppearance(next))setNotice('Appearance could not be saved.');};
   const [page, setPage] = useState<Page>(()=>{
     if (!isDesktop) return 'workspace';
@@ -524,66 +528,71 @@ export default function App() {
 
   useEffect(() => {
     const handler = (e:KeyboardEvent) => {
-      if(createKind||searchOpen||reviewPath||localReview||commandOpen||(e.target instanceof Element&&e.target.closest(".user-terminal")))return;
-      if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='p'){e.preventDefault();setQuickOpen(false);setCommandOpen(true);return;}
-      if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='o'){e.preventDefault();void chooseProject();return;}
-      if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();if(project)setSearchOpen(true);return;}
-      if(e.key==='F12'&&engine.status==='ready'){e.preventDefault();void navigateSwift('definition');return;}
-      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='n'){e.preventDefault();if(!fileBusy&&!running){setCreateKind(e.shiftKey?'project':'scratch');}return;}
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
-        e.preventDefault(); if(project && !fileBusy) {setPage('workspace'); setQuickOpen(true);}
-      }
-      if(e.shiftKey&&e.altKey&&e.key.toLowerCase()==='f'){e.preventDefault();if(page==='workspace')void formatDocument();}
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault(); if(dirty) void saveFile();
+      if(e.defaultPrevented||e.repeat||e.isComposing||createKind||searchOpen||reviewPath||localReview||commandOpen||document.querySelector('dialog[open]')||(e.target instanceof Element&&e.target.closest(".user-terminal")))return;
+      const action=shortcutForEvent(e,studio.shortcuts);if(!action)return;
+      if(action==='definition'&&engine.status!=='ready')return;
+      e.preventDefault();e.stopPropagation();
+      switch(action){
+        case 'commands':setQuickOpen(false);setCommandOpen(true);break;
+        case 'settings':nav('settings');break;
+        case 'open':if(!fileBusy&&!running)void chooseProject();break;
+        case 'new':case 'scratch':if(!fileBusy&&!running)setCreateKind(action==='new'?'project':'scratch');break;
+        case 'search':if(project&&!fileBusy){nav('workspace');setSearchOpen(true);}break;
+        case 'find':if(project&&!fileBusy){nav('workspace');setQuickOpen(true);}break;
+        case 'definition':void navigateSwift('definition');break;
+        case 'format':if(page==='workspace')void formatDocument();break;
+        case 'save':if(dirty)void saveFile();break;
+        case 'explorer':nav('workspace');setExplorerOpen(!explorerOpen);break;
+        case 'terminal':nav('workspace');setLogOpen(!(logOpen&&outputTab==='terminal'));setOutputTab('terminal');break;
+        case 'device':nav('workspace');setDeviceOpen(!deviceOpen);break;
       }
     };
-    window.addEventListener('keydown',handler);
-    return () => window.removeEventListener('keydown',handler);
+    window.addEventListener('keydown',handler,true);
+    return () => window.removeEventListener('keydown',handler,true);
   });
   const mount:OnMount = editor => {
     editorRef.current=editor;editor.onDidDispose(()=>{if(editorRef.current===editor)editorRef.current=null;});
-    editor.addCommand(monaco.KeyMod.Shift | monaco.KeyMod.Alt | monaco.KeyCode.KeyF,()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'f',shiftKey:true,altKey:true,cancelable:true}))); 
     editor.onDidChangeCursorPosition(e => setLine({line:e.position.lineNumber,col:e.position.column}));
-    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyP, () => {
-      window.dispatchEvent(new KeyboardEvent('keydown', {key:'p', ctrlKey:true,cancelable:true}));
-    });
-    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
-      window.dispatchEvent(new KeyboardEvent('keydown', {key:'s', ctrlKey:true,cancelable:true}));
-    });
   };
 
   const nav = (next:Page) => { setPage(next); setNotice(''); };
 
   const commandItems:CommandItem[]=[
-      ...Object.entries(labels).map(([key,label])=>({id:key,label:'Open '+label,group:'Pages',keywords:key==='settings'?'appearance device wifi usb terminal editor profile':key==='setup'?'installation prerequisites':undefined,run:()=>nav(key as Page)})),
-      {id:'open-project',label:'Open project folder',group:'Project',shortcut:'Ctrl+O',disabled:fileBusy||running,run:()=>void chooseProject()},
-      {id:'new-project',label:'Create project',group:'Project',shortcut:'Ctrl+Shift+N',disabled:fileBusy||running,run:()=>setCreateKind('project')},
-      {id:'scratch',label:'New scratch file',group:'Project',shortcut:'Ctrl+N',disabled:fileBusy||running,run:()=>setCreateKind('scratch')},
-      {id:'find',label:'Find file',group:'Workspace',shortcut:'Ctrl+P',disabled:!project||fileBusy,run:()=>{nav('workspace');setQuickOpen(true);}},
-      {id:'search',label:'Search project contents',group:'Workspace',shortcut:'Ctrl+Shift+F',disabled:!project||fileBusy,run:()=>{nav('workspace');setSearchOpen(true);}},
+      ...Object.entries(labels).map(([key,label])=>({id:key,label:'Open '+label,group:'Pages',keywords:key==='settings'?'appearance device wifi usb terminal editor profile keyboard shortcuts controls':key==='setup'?'installation prerequisites':undefined,run:()=>nav(key as Page)})),
+      {id:'open-project',label:'Open project folder',group:'Project',shortcut:studio.shortcuts.open,disabled:fileBusy||running,run:()=>void chooseProject()},
+      {id:'new-project',label:'Create project',group:'Project',shortcut:studio.shortcuts.new,disabled:fileBusy||running,run:()=>setCreateKind('project')},
+      {id:'scratch',label:'New scratch file',group:'Project',shortcut:studio.shortcuts.scratch,disabled:fileBusy||running,run:()=>setCreateKind('scratch')},
+      {id:'find',label:'Find file',group:'Workspace',shortcut:studio.shortcuts.find,disabled:!project||fileBusy,run:()=>{nav('workspace');setQuickOpen(true);}},
+      {id:'search',label:'Search project contents',group:'Workspace',shortcut:studio.shortcuts.search,disabled:!project||fileBusy,run:()=>{nav('workspace');setSearchOpen(true);}},
+      {id:'save',label:'Save file',group:'Editor',shortcut:studio.shortcuts.save,disabled:!dirty||fileBusy||formatting,run:()=>void saveFile()},
+      {id:'format',label:'Format document',group:'Editor',shortcut:studio.shortcuts.format,disabled:!current||fileBusy||formatting||!canFormat,run:()=>void formatDocument()},
+      {id:'check',label:'Check code',group:'Editor',disabled:!current||fileBusy||checkBusy,run:()=>void checkCode()},
+      {id:'ipa',label:'Package signed IPA',group:'Project',disabled:running||fileBusy||formatting||!project||virtual||!iosProject,run:()=>void runProject(false,true)},
+      {id:'toggle-explorer',label:'Toggle explorer',group:'Workspace',shortcut:studio.shortcuts.explorer,run:()=>{nav('workspace');setExplorerOpen(!explorerOpen);}},
+      {id:'toggle-output',label:'Toggle output',group:'Workspace',run:()=>{nav('workspace');setLogOpen(!logOpen);}},
       {id:'changes',label:'Review workspace changes',group:'Workspace',run:()=>{nav('workspace');setExplorerOpen(true);setExplorerView('changes');}},
       {id:'preview',label:'Show device preview',group:'Workspace',run:()=>{nav('workspace');setDeviceOpen(true);}},
       {id:'terminal',label:'Open terminal',group:'Workspace',run:()=>{nav('workspace');setOutputTab('terminal');setLogOpen(true);}},
       ...(project?.files??[]).slice(0,1000).map(path=>({id:'file:'+path,label:path,group:'Files',disabled:fileBusy||running,run:()=>{nav('workspace');void openFile(path);}})),
     ];
-  return <div className="app-shell" data-density={appearance.density} data-accent={appearance.accent} data-nav-labels={appearance.navigationLabels}>
+  return <div className="app-shell" data-density={appearance.density} data-accent={appearance.accent} data-nav-labels={appearance.navigationLabels} data-full-toolbar={studio.fullToolbar} data-status-bar={studio.statusBar}>
     <header className="titlebar">
       <div className="brand"><img className="brandmark" src="/xdev-mark.png" alt="" aria-hidden="true"/><div className="wordmark">XDev</div></div>
       <span className="title-separator"/>
       <ProjectMenu demo={demo} disabled={running||fileBusy||formatting} history={history} error={historyError} reopen={reopen} hasProject={!!project} onReopen={v=>{setReopen(v);if(!saveReopen(v))setNotice('Could not save startup preference.');}} onChoose={()=>void chooseProject()} onNew={()=>setCreateKind('project')} onRecent={id=>void openRecent(id)} onForget={id=>void forgetRecent(id)} onClear={()=>void clearRecents()} onCloseProject={()=>void closeWorkspace()}/>
       <div className="top-project"><Folder size={15}/><span>{project ? basename(project.root) : 'No project open'}</span></div>
-      <div className="top-spacer"/><button className="command-trigger" aria-label="Open command center" onClick={()=>setCommandOpen(true)}><Search size={15}/><span>Search commands</span><kbd>Ctrl Shift P</kbd></button><div className="top-spacer"/>
+      <div className="top-spacer"/><button className="command-trigger" aria-label="Open command center" onClick={()=>setCommandOpen(true)}><Search size={15}/><span>Search commands</span><kbd>{studio.shortcuts.commands}</kbd></button><div className="top-spacer"/>
       {demo && <span className="badge amber">Browser demo</span>}
-      <span className="version-badge">Preview 0.9.0</span>{page==='workspace'&&<div className="workspace-view-controls" role="group" aria-label="Workspace panels"><button className="icon-btn" title="Toggle explorer" aria-label="Toggle explorer" aria-pressed={explorerOpen} onClick={()=>setExplorerOpen(!explorerOpen)}><PanelLeft size={17}/></button><button className="icon-btn" title="Toggle output" aria-label="Toggle output" aria-pressed={logOpen} onClick={()=>setLogOpen(!logOpen)}><PanelBottom size={17}/></button><button className="icon-btn" title="Toggle device preview" aria-label="Toggle device preview" aria-pressed={deviceOpen} onClick={()=>setDeviceOpen(!deviceOpen)}><PanelRight size={17}/></button></div>}
-      <button className="button ghost title-help" title="Profile and settings" aria-label="Profile and settings" onClick={()=>nav('settings')}><Settings2 size={17}/>{preferences.nickname && <span className="profile-short">{preferences.nickname}</span>}</button>
-      <button className="button ghost title-help" aria-label="Setup help" title="Setup help" onClick={()=>nav('setup')}><CircleHelp size={17}/></button>
+      <span className="version-badge">Preview 0.9.0</span>{page==='workspace'&&studio.panelControls&&<div className="workspace-view-controls" role="group" aria-label="Workspace panels"><button className="icon-btn" title="Toggle explorer" aria-label="Toggle explorer" aria-pressed={explorerOpen} onClick={()=>setExplorerOpen(!explorerOpen)}><PanelLeft size={17}/></button><button className="icon-btn" title="Toggle output" aria-label="Toggle output" aria-pressed={logOpen} onClick={()=>setLogOpen(!logOpen)}><PanelBottom size={17}/></button><button className="icon-btn" title="Toggle device preview" aria-label="Toggle device preview" aria-pressed={deviceOpen} onClick={()=>setDeviceOpen(!deviceOpen)}><PanelRight size={17}/></button></div>}
+      {studio.secondaryNav&&<button className="button ghost title-help" title="Profile and settings" aria-label="Profile and settings" onClick={()=>nav('settings')}><Settings2 size={17}/>{preferences.nickname && <span className="profile-short">{preferences.nickname}</span>}</button>}
+      {studio.secondaryNav&&<button className="button ghost title-help" aria-label="Setup help" title="Setup help" onClick={()=>nav('setup')}><CircleHelp size={17}/></button>}
     </header>
     <div className="main-shell">
       <nav className="rail" aria-label="Main navigation">
         <div className="rail-group">
-          {([['home',House],['workspace',Layers3],['extensions',Puzzle],['mcp',Code2],['profile',UserRound],['settings',Settings2],['setup',CircleHelp],['updates',CloudDownload],['releases',ArrowDownToLine],['progress',History]] as const).map(([name,Icon])=>
+          {([['home',House],['workspace',Layers3],['extensions',Puzzle],['settings',Settings2],['mcp',Code2],['profile',UserRound],['setup',CircleHelp],['updates',CloudDownload],['releases',ArrowDownToLine],['progress',History]] as const).filter(([name])=>studio.secondaryNav||moreNav||['home','workspace','extensions','settings'].includes(name)||page===name).map(([name,Icon])=>
             <button key={name} title={labels[name]} aria-label={labels[name]} aria-current={page===name?'page':undefined} className={'rail-button '+(page===name?'active':'')} onClick={()=>nav(name)}><Icon size={20} strokeWidth={1.7}/><span>{labels[name]}</span></button>)}
+          {!studio.secondaryNav&&<button className="rail-button" aria-label="More navigation" title="More navigation" aria-expanded={moreNav} onClick={()=>setMoreNav(v=>!v)}><MoreHorizontal size={20}/><span>More</span></button>}
         </div>
         <div className="rail-bottom"><span className="rail-dot"/><span>LOCAL</span></div>
       </nav>
@@ -606,16 +615,19 @@ export default function App() {
           <div className="breadcrumb">{page==='workspace'&&!explorerOpen&&<button className="icon-btn" onClick={()=>setExplorerOpen(true)} aria-label="Show explorer"><Menu size={18}/></button>}<span>{labels[page]}</span>{page==='workspace'&&current&&<><ChevronRight size={14}/><strong>{basename(current)}</strong></>}</div>
           <div className="toolbar-spacer"/>
           {page==='workspace'&&<>
+              <details className="editor-actions" open={studio.fullToolbar||undefined}><summary aria-label="More editor actions" title="More editor actions"><MoreHorizontal size={20}/></summary><div className="editor-actions-list" onClick={e=>{if(!studio.fullToolbar&&e.target instanceof Element&&e.target.closest("button")){const details=e.currentTarget.closest("details");if(details)details.open=false;}}}>
               {project&&!virtual&&!iosProject&&<button className="button ghost" title="General workspace: run commands using its own terminal" onClick={()=>{setLogOpen(true);setOutputTab('terminal');}}><Terminal size={15}/> Workspace terminal</button>}
-              <button className="button ghost" title="Quick open (Ctrl+P)" aria-label="Quick open" disabled={!project||fileBusy} onClick={()=>setQuickOpen(true)}><FileSearch size={16}/><span>Find file</span></button>
-              <button className="button ghost" title="Search project (Ctrl+Shift+F)" aria-label="Search project" disabled={!project||fileBusy} onClick={()=>setSearchOpen(true)}><Search size={16}/></button>
-              <button className="button ghost" title="Format document (Shift+Alt+F)" aria-label="Format document" disabled={!current||fileBusy||formatting||!canFormat} onClick={()=>void formatDocument()}>{formatting?<LoaderCircle size={16} className="spin"/>:<WandSparkles size={16}/>}<span>Format</span></button>
-              <button className="button ghost save-btn" title="Save (Ctrl+S)" aria-label="Save" onClick={()=>void saveFile()} disabled={!dirty||fileBusy||formatting}><Save size={16}/><span>Save</span></button>
+              <button className="button ghost" title={"Quick open ("+studio.shortcuts.find+")"} aria-label="Quick open" disabled={!project||fileBusy} onClick={()=>setQuickOpen(true)}><FileSearch size={16}/><span>Find file</span></button>
+              <button className="button ghost" title={"Search project ("+studio.shortcuts.search+")"} aria-label="Search project" disabled={!project||fileBusy} onClick={()=>setSearchOpen(true)}><Search size={16}/><span>Search project</span></button>
+              <button className="button ghost" title={"Format document ("+studio.shortcuts.format+")"} aria-label="Format document" disabled={!current||fileBusy||formatting||!canFormat} onClick={()=>void formatDocument()}>{formatting?<LoaderCircle size={16} className="spin"/>:<WandSparkles size={16}/>}<span>Format</span></button>
+              <button className="button ghost save-btn" title={"Save ("+studio.shortcuts.save+")"} aria-label="Save" onClick={()=>void saveFile()} disabled={!dirty||fileBusy||formatting}><Save size={16}/><span>Save</span></button>
               <button className="button ghost" aria-label="Check code" title="Check code" disabled={!current||fileBusy||checkBusy} onClick={()=>void checkCode()}>{checkBusy?<LoaderCircle className="spin" size={16}/>:<ListChecks size={16}/>}<span>Check code</span></button>
+              <button className="button ghost" aria-label="Package signed IPA" title="Build signed IPA without connecting an iPhone" disabled={running||fileBusy||formatting||!project||virtual||!iosProject} onClick={()=>void runProject(false,true)}><ArrowDownToLine size={15}/><span>IPA</span></button>
+              </div></details>
               {scratch&&!demo&&current.endsWith('.swift')&&<button className="button primary" disabled={scratchBusy} onClick={()=>void runScratch()}><Play size={15}/>{scratchBusy?'Running script…':'Run script'}</button>}
               <button className="button ghost" aria-label="Build only" title="Build only" disabled={running||fileBusy||formatting||!project||virtual||!iosProject} onClick={()=>void runProject(true)}><Hammer size={15}/><span>Build</span></button>
-              <button className="button ghost" aria-label="Package signed IPA" title="Build signed IPA without connecting an iPhone" disabled={running||fileBusy||formatting||!project||virtual||!iosProject} onClick={()=>void runProject(false,true)}><ArrowDownToLine size={15}/><span>IPA</span></button>
-              <button className="button stop-btn" onClick={()=>void stop()} disabled={!running||demo} title="Stop active command" aria-label="Stop"><Square size={13} fill="currentColor"/><span>Stop</span></button>
+
+              {running&&<button className="button stop-btn" onClick={()=>void stop()} disabled={demo} title="Stop active command" aria-label="Stop"><Square size={13} fill="currentColor"/><span>Stop</span></button>}
               <label className="connection-picker">{layout.connection==='wifi'?<Wifi size={14}/>:<Cable size={14}/>}<select aria-label="Run connection" value={layout.connection} disabled={running} onChange={event=>setConnection(event.currentTarget.value as ConnectionMode)}><option value="usb">USB</option><option value="wifi">Wi-Fi</option></select></label><button className="button primary run-btn" aria-label="Run project" title={layout.connection==='wifi'?'Build, sign and install via Wi-Fi':'Build and deploy via USB'} disabled={running||fileBusy||formatting||!project||virtual||!iosProject} onClick={()=>void runProject()}>{running?<LoaderCircle size={16} className="spin"/>:<Play size={15} fill="currentColor"/>}<span>{running?'Running':'Run project'}</span></button>
             </>}
         </div>
@@ -626,7 +638,7 @@ export default function App() {
               {Object.keys(diskChanges).length>0&&<div className="external-strip"><CircleAlert size={16}/><span>{Object.keys(diskChanges).length} external file change{Object.keys(diskChanges).length===1?'':'s'} · editor content preserved</span><button className="button ghost" disabled={fileBusy} onClick={()=>void reviewChange(Object.hasOwn(diskChanges,current)?current:Object.keys(diskChanges)[0])}>Review changes</button></div>}
               {current?<><div className="editor-tabs"><div className="tab-scroll" role="tablist" aria-label="Open files">{tabs.map(path=><div key={path} className={'editor-file-tab '+(path===current?'active editor-tab':'')}><button role="tab" aria-selected={path===current} onClick={()=>void openFile(path)}><FileIcon path={path} size={14}/><span>{basename(path)}</span>{diskChanges[path]&&<span className="external-mark" title="Changed outside XDev">!</span>}{(path===current?dirty:buffers.current.get(path)?.source!==buffers.current.get(path)?.saved)&&<i className="dirty-dot"/>}</button><button className="icon-btn tab-close" aria-label={'Close '+basename(path)} onClick={()=>void closeTab(path)}><X size={13}/></button></div>)}</div><button className="icon-btn" title="Split reference view" aria-label="Split reference view" disabled={tabs.length<2&&!splitPath} onClick={()=>setSplitPath(splitPath?'':tabs.find(p=>p!==current)??'')}><Columns2 size={16}/></button><span className="tab-lang">{languageOf(current)}</span></div>
                 {virtual&&<div className="demo-strip">{scratch?'Scratch workspace · in-memory files only.':'Browser demo · file changes are temporary; native build actions are disabled.'}</div>}
-                <div className="editor-split-area"><div className="editor-wrap"><Editor language={languageOf(current)} value={source} onValidate={()=>{const m=editorRef.current?.getModel();if(m)setProblemItems(readProblems(m));}} onChange={value=>{setSource(value??'');setChecked(false);checkSequence.current++;const m=editorRef.current?.getModel();if(m){monaco.editor.setModelMarkers(m,'xdev-swift-parser',[]);monaco.editor.setModelMarkers(m,'xdev-quick-check',[]);monaco.editor.setModelMarkers(m,'xdev-sourcekit',[]);setProblemItems(readProblems(m));}}} beforeMount={editorTheme} onMount={mount} theme={preferences.theme} options={{automaticLayout:true, fontSize:preferences.fontSize, fontFamily:'Cascadia Code, Consolas, monospace', fontLigatures:true, minimap:{enabled:preferences.minimap}, scrollbar:{verticalScrollbarSize:9,horizontalScrollbarSize:9}, smoothScrolling:true, lineHeight:24, padding:{top:22,bottom:22}, scrollBeyondLastLine:false, renderLineHighlight:'gutter', readOnly:fileBusy, tabSize:editorImport.options.tabSize,insertSpaces:editorImport.options.insertSpaces,detectIndentation:false,lineNumbers:editorImport.options.lineNumbers,autoClosingBrackets:editorImport.options.autoClosingBrackets, wordWrap:preferences.wordWrap?'on':'off',...extensionEditorOptions(preferences.enabledExtensions)}} loading={<div className="editor-loading"><LoaderCircle className="spin"/>Loading editor…</div>}/></div>{splitPath&&<aside className="split-reference"><div className="split-head"><span>Reference · {basename(splitPath)}</span><button className="icon-btn" aria-label="Collapse split" onClick={()=>setSplitPath('')}><X size={15}/></button></div><div className="split-code"><Editor language={languageOf(splitPath)} value={splitPath===current?source:buffers.current.get(splitPath)?.source??''} theme={preferences.theme} options={{readOnly:true,domReadOnly:true,automaticLayout:true,minimap:{enabled:false},fontSize:preferences.fontSize,scrollBeyondLastLine:false,wordWrap:'on'}}/></div></aside>}</div>
+                <div className="editor-split-area"><div className="editor-wrap"><Editor language={languageOf(current)} value={source} onValidate={()=>{const m=editorRef.current?.getModel();if(m)setProblemItems(readProblems(m));}} onChange={value=>{setSource(value??'');setChecked(false);checkSequence.current++;const m=editorRef.current?.getModel();if(m){monaco.editor.setModelMarkers(m,'xdev-swift-parser',[]);monaco.editor.setModelMarkers(m,'xdev-quick-check',[]);monaco.editor.setModelMarkers(m,'xdev-sourcekit',[]);setProblemItems(readProblems(m));}}} beforeMount={editorTheme} onMount={mount} theme={preferences.theme} options={{automaticLayout:true, fontSize:preferences.fontSize, fontFamily:'Cascadia Code, Consolas, monospace', fontLigatures:studio.ligatures, cursorStyle:studio.cursor, minimap:{enabled:preferences.minimap}, scrollbar:{verticalScrollbarSize:9,horizontalScrollbarSize:9}, smoothScrolling:studio.smoothScroll, lineHeight:studio.lineHeight, padding:{top:22,bottom:22}, scrollBeyondLastLine:false, renderLineHighlight:'gutter', readOnly:fileBusy, tabSize:editorImport.options.tabSize,insertSpaces:editorImport.options.insertSpaces,detectIndentation:false,lineNumbers:editorImport.options.lineNumbers,autoClosingBrackets:editorImport.options.autoClosingBrackets, wordWrap:preferences.wordWrap?'on':'off',...extensionEditorOptions(preferences.enabledExtensions),...(studio.whitespace!=="selection"?{renderWhitespace:studio.whitespace}:{})}} loading={<div className="editor-loading"><LoaderCircle className="spin"/>Loading editor…</div>}/></div>{splitPath&&<aside className="split-reference"><div className="split-head"><span>Reference · {basename(splitPath)}</span><button className="icon-btn" aria-label="Collapse split" onClick={()=>setSplitPath('')}><X size={15}/></button></div><div className="split-code"><Editor language={languageOf(splitPath)} value={splitPath===current?source:buffers.current.get(splitPath)?.source??''} theme={preferences.theme} options={{readOnly:true,domReadOnly:true,automaticLayout:true,minimap:{enabled:false},fontSize:preferences.fontSize,scrollBeyondLastLine:false,wordWrap:'on'}}/></div></aside>}</div>
               </>:<div className="empty-editor">
                 <div className="hero-symbol"><img src="/xdev-mark.png" alt="" /></div><h1>Your iOS workspace</h1><p>Start a new SwiftUI app, open an existing project, or try a quick code experiment.</p>
                 <button className="button primary" disabled={fileBusy || running} onClick={()=>void chooseProject()}><FolderOpen size={17}/>{demo?'Try editor demo':'Open project folder'}<ArrowRight size={16}/></button>
@@ -651,7 +663,7 @@ export default function App() {
           </section>
         </div>{page!=='workspace'&&<div className="page-scroll" key={page}><article className={'info-page '+(page==='settings'?'settings-page-host':'')}>
           {page==='home'&&<HomePage demo={demo} projectName={project?basename(project.root):null} connection={layout.connection} wirelessReady={wireless.phase==='connected'} status={statusLabel(status)} logs={logs} recents={history.entries} busy={fileBusy||running||formatting} onChoose={()=>void chooseProject()} onNew={()=>setCreateKind('project')} onScratch={()=>setCreateKind('scratch')} onWorkspace={()=>nav('workspace')} onSettings={()=>nav('settings')} onSetup={()=>nav('setup')} onOutput={()=>{nav('workspace');setOutputTab('logs');setLogOpen(true);}} onRecent={id=>void openRecent(id)} onForget={id=>void forgetRecent(id)}/>}
-          {page==='settings'&&<SettingsPage demo={demo} running={running} layout={layout} onLayout={setLayout} layoutStorageError={layoutStorageError} wireless={wireless} onRefresh={refreshWireless} preferences={preferences} onPreferences={updatePreferences} storageError={storageError} onNavigate={nav} appearance={appearance} onAppearance={updateAppearance}/>}
+          {page==='settings'&&<SettingsPage demo={demo} running={running} layout={layout} onLayout={setLayout} layoutStorageError={layoutStorageError} wireless={wireless} onRefresh={refreshWireless} preferences={preferences} onPreferences={updatePreferences} storageError={storageError} onNavigate={nav} appearance={appearance} onAppearance={updateAppearance} studio={studio} onStudio={updateStudio} editorOptions={editorImport.options} onEditorOptions={options=>updateEditorImport({...editorImport,options})} reopen={reopen} onReopen={v=>{setReopen(v);if(!saveReopen(v))setNotice("Could not save startup preference.");}}/>}
           {page==='extensions'&&storageError&&<p role="alert" className="page-note">{storageError}</p>}
           {page==='mcp'&&<McpGuide/>}
           {page==='extensions'&&<><Marketplace demo={demo} state={editorImport} onChange={updateEditorImport}/><Extensions enabled={preferences.enabledExtensions} onChange={ids=>updatePreferences({...preferences,enabledExtensions:ids})}/><EditorMigration state={editorImport} preferences={preferences} onChange={updateEditorImport} onPreferences={updatePreferences}/></>}
@@ -669,6 +681,6 @@ export default function App() {
     {searchOpen&&<WorkspaceSearch onClose={()=>setSearchOpen(false)} onSearch={searchProject} onSelect={hit=>{setSearchOpen(false);void jumpTo(hit);}}/>}
     {createKind&&<CreateDialog kind={createKind} initialName={createKind==='project'?'MyApp':createKind==='scratch'?'Scratch.swift':(selectedFolder?selectedFolder+'/':'')+(createKind==='folder'?'NewFolder':'NewFile.swift')} busy={fileBusy} onClose={()=>setCreateKind(null)} onCreate={name=>void createWorkspace(name)}/>}
     {quickOpen&&project&&<QuickOpen files={recentFirst(project.files,recentFiles)} onClose={()=>setQuickOpen(false)} onSelect={path=>void openFile(path)}/>}
-    <footer className="footer"><div><GitBranch size={13}/><span>Local workspace</span></div><div><span className={'dot '+(running?'amber':status==='failed'?'red':'green')}/>{statusLabel(status)}</div><div className="footer-end">{current&&<><span>Ln {line.line}, Col {line.col}</span><span>{languageOf(current)}</span><span>UTF-8</span></>}<button className="mode-link" aria-label="Connection settings" title="Open device connection settings" onClick={()=>nav('settings')}>{layout.connection==='wifi'?<Wifi size={13}/>:<Cable size={13}/>} {layout.connection==='wifi'?(wireless.phase==='connected'?'Wi-Fi ready':wireless.phase==='connecting'?'Wi-Fi connecting…':wireless.phase==='failed'?'Wi-Fi needs attention':'Wi-Fi selected'):'USB selected'}</button></div></footer>
+    <footer className="footer" data-running={running}><div><GitBranch size={13}/><span>Local workspace</span></div><div><span className={'dot '+(running?'amber':status==='failed'?'red':'green')}/>{statusLabel(status)}</div><div className="footer-end">{current&&<><span>Ln {line.line}, Col {line.col}</span><span>{languageOf(current)}</span><span>UTF-8</span></>}<button className="mode-link" aria-label="Connection settings" title="Open device connection settings" onClick={()=>nav('settings')}>{layout.connection==='wifi'?<Wifi size={13}/>:<Cable size={13}/>} {layout.connection==='wifi'?(wireless.phase==='connected'?'Wi-Fi ready':wireless.phase==='connecting'?'Wi-Fi connecting…':wireless.phase==='failed'?'Wi-Fi needs attention':'Wi-Fi selected'):'USB selected'}</button></div></footer>
   </div>;
 }

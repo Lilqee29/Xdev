@@ -1,6 +1,15 @@
 import {chromium as pw} from 'playwright-core';
 import chromium from '@sparticuz/chromium';
 import assert from 'node:assert/strict';
+// The quiet workspace keeps advanced actions and secondary destinations behind More.
+async function revealControl(page,name,navigation){
+ const control=page.getByRole('button',{name,exact:true});
+ if(!await control.isVisible()){
+  const trigger=navigation?page.getByRole('button',{name:'More navigation'}):page.locator('summary[aria-label="More editor actions"]');
+  await trigger.click();
+ }
+ return control;
+}
 const browser=await pw.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
 const page=await browser.newPage({viewport:{width:1440,height:900}});
 const errors=[];page.on('pageerror',e=>errors.push(String(e)));
@@ -46,7 +55,7 @@ try{
  await page.getByRole('button',{name:'Split reference view'}).click();await page.getByText('Reference · Other.swift').waitFor();await page.screenshot({path:'.tmp/swift-engine.jpg',type:'jpeg',quality:90});await page.getByRole('button',{name:'Collapse split'}).click();
  await page.getByRole('button',{name:'References',exact:true}).click();await page.locator('[aria-label="Swift references"]').getByText('Sources/MyApp/Other.swift').click();
  await page.locator('.editor-tab').getByText('Other.swift',{exact:true}).waitFor();
- await page.getByRole('button',{name:'Search project',exact:true}).click();await page.getByRole('textbox',{name:'Search text'}).fill('other');await page.getByRole('button',{name:'Search',exact:true}).click();await page.locator('.search-result').getByText('Sources/MyApp/Other.swift').click();
+ await (await revealControl(page,'Search project',false)).click();await page.getByRole('textbox',{name:'Search text'}).fill('other');await page.getByRole('button',{name:'Search',exact:true}).click();await page.locator('.search-result').getByText('Sources/MyApp/Other.swift').click();
  await page.getByRole('button',{name:'Scratch file',exact:true}).click();page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Create file',exact:true}).click();
  await page.locator('.editor-tab').getByText('Scratch.swift',{exact:true}).waitFor();
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Run script',exact:true}).click();await page.locator('[aria-label="Scratch console"]').getByText('Hello, XDev!',{exact:true}).waitFor();

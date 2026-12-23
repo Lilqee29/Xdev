@@ -2,6 +2,15 @@ import { chromium as pw } from 'playwright-core';
 import chromium from '@sparticuz/chromium';
 import { zipSync, strToU8 } from 'fflate';
 import assert from 'node:assert/strict';
+// The quiet workspace keeps advanced actions and secondary destinations behind More.
+async function revealControl(page,name,navigation){
+ const control=page.getByRole('button',{name,exact:true});
+ if(!await control.isVisible()){
+  const trigger=navigation?page.getByRole('button',{name:'More navigation'}):page.locator('summary[aria-label="More editor actions"]');
+  await trigger.click();
+ }
+ return control;
+}
 const browser=await pw.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
 const page=await browser.newPage({viewport:{width:1440,height:900}});
 const errors=[],outside=[];
@@ -34,9 +43,9 @@ try {
  assert.match(await page.locator('.monaco-editor .view-lines').innerText(),/Text\(/);
  await page.keyboard.press('Escape');page.once('dialog',d=>d.accept());
  await page.getByText('example.json',{exact:true}).first().click();await page.locator('.editor-tab').getByText('example.json',{exact:true}).waitFor();
- await page.getByRole('button',{name:'Format document'}).waitFor();
+ await (await revealControl(page,'Format document',false)).waitFor();
  await page.waitForTimeout(1000);
- await page.getByRole('button',{name:'Format document'}).click();
+ await (await revealControl(page,'Format document',false)).click();
  await page.getByText('Document formatted. Save to write changes.').waitFor();
  assert.ok(await page.locator('.monaco-editor .view-line').count()>1);
  await page.screenshot({path:'.tmp/editor020.jpg',type:'jpeg',quality:80});

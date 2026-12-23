@@ -1,6 +1,15 @@
 import {chromium as pw} from 'playwright-core';
 import chromium from '@sparticuz/chromium';
 import assert from 'node:assert/strict';
+// The quiet workspace keeps advanced actions and secondary destinations behind More.
+async function revealControl(page,name,navigation){
+ const control=page.getByRole('button',{name,exact:true});
+ if(!await control.isVisible()){
+  const trigger=navigation?page.getByRole('button',{name:'More navigation'}):page.locator('summary[aria-label="More editor actions"]');
+  await trigger.click();
+ }
+ return control;
+}
 const browser=await pw.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
 const context=await browser.newContext({viewport:{width:1440,height:900}});
 let page=await context.newPage();
@@ -28,7 +37,7 @@ try{
  const create=async()=>{await page.getByRole('button',{name:'Create project',exact:true}).click();await page.getByRole('button',{name:'Choose location & create'}).click();await page.locator('.editor-tab').getByText('ContentView.swift',{exact:true}).waitFor();await page.getByLabel('Run connection').selectOption('wifi');};
  await page.goto('http://127.0.0.1:4173/',{waitUntil:'networkidle'});await create();
  page.once('dialog',d=>{assert.match(d.message(),/package an IPA without installing/);void d.accept();});
- await page.getByRole('button',{name:'Package signed IPA'}).click();await page.getByText('Mock package started').waitFor();
+ await (await revealControl(page,'Package signed IPA',false)).click();await page.getByText('Mock package started').waitFor();
  await page.getByText('Signing and packaging · 3s / 600s',{exact:true}).waitFor();
  let calls=await page.evaluate(()=>window.__testCalls.map(c=>c.cmd));
  assert.equal(calls.filter(c=>c==='build_signed_ipa').length,1);assert.ok(!calls.includes('run_wireless'));assert.ok(!calls.includes('wireless_reconnect'));
