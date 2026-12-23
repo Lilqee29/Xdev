@@ -17,6 +17,7 @@ mod windows_tools;
 mod user_terminal;
 mod recent_projects;
 mod source_control;
+mod deployment_diagnostics;
 
 use serde::Serialize;
 use std::{path::PathBuf, process::{Child, Command}, sync::{Arc, Mutex, mpsc}, thread, time::{Duration, Instant}};
@@ -69,12 +70,14 @@ struct Job {
     last_log: Option<String>,
     artifact: Option<String>,
     install_confirmed: bool,
+    observed_phase: deployment_diagnostics::Phase,
+    observed_failure: Option<deployment_diagnostics::Failure>,
 }
 impl Job {
     fn start(command: Command, stage: JobStage) -> std::io::Result<Self> {
         let (child, output) = wireless::spawn_logged(command)?;
         Ok(Self { child, cancelled: false, stage, output, started: Instant::now(),
-            last_log: None, artifact: None, install_confirmed: false })
+            last_log: None, artifact: None, install_confirmed: false, observed_phase: Default::default(), observed_failure: None })
     }
     fn timeout(&self) -> Duration {
         Duration::from_secs(match &self.stage {
@@ -264,6 +267,9 @@ fn safe_progress(line: &str) -> Option<String> {
     if line.contains("LockdownClient.Error.muxError") || line.contains("opTimeout") {
         return Some("Device service timed out or disconnected. Check the selected connection in Settings.".into());
     }
+    if line.to_ascii_lowercase().starts_with("error:") {
+        return Some(deployment_diagnostics::classify(line).unwrap_or(deployment_diagnostics::Failure::Other).message().into());
+    }
     if line.contains("error:") {
         let message = if line.contains("cannot find") && line.contains("in scope") { "Compiler error: name or type not found in scope." }
             else if line.contains("cannot convert") { "Compiler error: incompatible types." }
@@ -277,6 +283,8 @@ fn safe_progress(line: &str) -> Option<String> {
 }
 
 fn observe_output(app: &AppHandle, job: &mut Job, line: &str) {
+    job.observed_phase.observe(line);
+    job.observed_failure = deployment_diagnostics::remember(job.observed_failure, deployment_diagnostics::classify(line));
     if matches!(&job.stage, JobStage::Package|JobStage::WifiBuild(_)) {
         if let Some(name) = wireless::artifact_name(line) { job.artifact = Some(name); }
     }
@@ -330,7 +338,16 @@ fn deployment_monitor(app: AppHandle, shared: SharedState) {
                         "Application installed, but automatic launch failed. Open the installed app on the iPhone."
                     } else if matches!(&job.stage, JobStage::WifiInstall{..}) {
                         "Signed IPA remains in the project xtool directory, but wireless installation failed. Reconnect in Settings and retry; XDev does not automatically retry an installation."
-                    } else { "Development command failed. Inspect in-app progress, connection and setup. Private raw output is withheld." };
+                    } else if matches!(&job.stage, JobStage::Package|JobStage::WifiBuild(_)) {
+                        "Signed IPA command failed before installation. Review the safe error category above; existing wireless pairing was not changed."
+                    } else { "Development command failed. Review the safe diagnostic summary. Private raw output is withheld." };
+                    if matches!(&job.stage, JobStage::Package|JobStage::WifiBuild(_)|JobStage::Build) {
+                        let status = exit.code().map(|code| format!("exit code {code}")).unwrap_or_else(|| "no exit code".into());
+                        emit_log(&app, &format!("Development command stopped {} ({status}).", job.observed_phase.description()));
+                        if let Some(failure) = job.observed_failure { emit_log(&app, failure.message()); }
+                        else { emit_log(&app, "No recognized error category was observed. Try Build-only, then Package signed IPA, to isolate compilation from signing."); }
+                        emit_log(&app, "No iPhone installation was attempted by this command.");
+                    }
                     command_failed(&app, message);
                     return;
                 }

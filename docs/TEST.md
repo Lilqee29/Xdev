@@ -140,3 +140,10 @@ See [Workspace, Marketplace & MCP checklist](WORKSPACE-061.md).
 - [ ] Clear / disconnect discards screenshot; no automatic capture.
 - [ ] Terminal output survives navigation to Settings and back.
 - [ ] Windows native screenshot errors and binary IPC; live preview/touch remain separate.
+
+## 0.9.0 post-compilation failure — owner report (2026-12-23)
+
+- Owner reported twice that the existing counter project completes Swift compilation, then wireless Run exits before provisioning/signing progress or IPA installation. Settings shows a verified classic wireless developer service. The actual command error was hidden by the previous lowercase-only diagnostic filter.
+- Compared v0.8.5 and 0.9.0: the signed IPA command (`xtool dev build --sign --ipa`), output monitor and deployment sequencing are unchanged. The cause of the nonzero exit is not yet proven. Upstream issue https://github.com/xtool-org/xtool/issues/525 reports intermittent provisioning service failures and is a possible explanation, not a diagnosis of this machine.
+- Retest the existing project using Build-only, then command center → Package signed IPA, then Wi-Fi Run only if IPA succeeds. Build-only does not sign; IPA packaging does not use the phone. Keep existing pairing, signing configuration and installed tools intact. If necessary, inspect the terminal locally and report only a safe error category or documented error code, not raw credentials or identifiers.
+- Diagnostic patch: recognize uppercase xtool errors and selected error categories, report last observed compile/sign/package phase and numeric exit code; no raw output forwarded, no automatic retry or re-pairing. Native Windows tests and owner retest pending.
