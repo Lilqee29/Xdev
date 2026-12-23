@@ -14,7 +14,7 @@ Everything that can be tested headlessly (automated unit/security/protocol tests
 2. Go to **Setup** → click **Check setup** (`I03`–`I04`). Confirm **WSL**, **Swift**, **iOS SDK**, **xtool**, and **USB passthrough** are green.
 3. Open **Profile** (`I06`): set alias `XDev Tester`, change font size/minimap, restart XDev, confirm settings persist.
 4. Open **Updates** (`I07`): click refresh and confirm release info loads without auto-installing.
-5. Open `C:\Users\qoyum\Documents\XDevQATest` (`E02`–`E12`):
+5. Open `C:\Users\YourName\Documents\XDevQATest` (`E02`–`E12`):
    - Test `Ctrl+P` (`E04`), **Format** on `ContentView.swift` then Undo (`E06`), bundled snippets (`E07`), multi-tab dirty switch (`E10`), `Ctrl+Shift+F` search + split (`E11`), and creating `../Outside.swift` (`E12` — must be rejected).
 
 ## Step 2: Diagnostics, SourceKit & Scratch Runner (`S01`–`S10`)

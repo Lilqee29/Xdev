@@ -1,14 +1,14 @@
 # XDev Session Log & Handoff — 2026-12-22
 
 **Date:** 2026-12-22 (11:27 – 14:56 UTC+1)  
-**Repository:** `https://github.com/Lilqee29/Xdev` (branch `main`, local clone at `C:\Users\qoyum\Desktop\Xdev\Xdev`)  
+**Repository:** `https://github.com/Lilqee29/Xdev` (branch `main`, local clone at `C:\Users\YourName\Desktop\Xdev\Xdev`)  
 **Environment:** Windows 11, PowerShell 5.1, Node.js `v24.21.0`, Rust/Cargo `1.98.1`, WSL2 `Ubuntu` (`Swift 6.4.3`, `darwin` SDK, `xtool 1.26.0`), `usbipd-win 5.3.0`, `pymobiledevice3 11.82.0` (Windows `Python 3.14.7`), `iPhone14,5` (`iOS 27.2.1`).
 
 ---
 
 ## 1. Chronological Timeline (2026-12-22, UTC+1)
 
-- **11:27 – 11:43** — Cloned `Lilqee29/Xdev` into `C:\Users\qoyum\Desktop\Xdev\Xdev` and pulled `0.3.0` (`Ink workspace`) updates.
+- **11:27 – 11:43** — Cloned `Lilqee29/Xdev` into `C:\Users\YourName\Desktop\Xdev\Xdev` and pulled `0.3.0` (`Ink workspace`) updates.
 - **11:45 – 11:58** — Built standalone `Xdev-mcp` (`0.1.0`), added it to `Xdev/mcp/` on branch `feat/xdev-mcp` (`861d584`), and pushed to GitHub.
 - **12:07 – 12:30** — Upgraded `mcp/` to **`0.2.0`** (`4996d5c`):
   - **P0**: `ApprovedProjectRegistry` (explicitly approved project roots only), `confineScreenshotPath` (`.png` confined to approved dir), `permissions.ts` (`requireApproval` with MCP elicitation + `approved: true` gate).
@@ -17,11 +17,11 @@
 - **12:32 – 12:40** — Merged `origin/feat/desktop-workspace-sync` (`0.5.0`) and `feat/xdev-mcp` (`0.2.0`) into `main` (`d575cc0`):
   - Local verification passed: `xdev-desktop@0.5.0` (28/28 JS tests + `tsc` + `vite build`), `extension/` (3/3 tests), `mcp/` (15/15 tests), `src-tauri/` (`cargo test` 21/21).
   - Triggered GitHub Actions run `51047829101`.
-- **12:48 – 12:50** — Run `51047829101` succeeded (`9m48s`). Downloaded `XDev_0.5.0_x64-setup.exe` (`5,837,771` bytes, SHA-256 `B7BEEF77BAE9135F5BDA9D1F3BF7C7586DEA10F3BA7E5B39E25DFAB169087208`) and installed per-user to `C:\Users\qoyum\AppData\Local\XDev\xdev.exe`.
+- **12:48 – 12:50** — Run `51047829101` succeeded (`9m48s`). Downloaded `XDev_0.5.0_x64-setup.exe` (`5,837,771` bytes, SHA-256 `B7BEEF77BAE9135F5BDA9D1F3BF7C7586DEA10F3BA7E5B39E25DFAB169087208`) and installed per-user to `C:\Users\YourName\AppData\Local\XDev\xdev.exe`.
 - **12:57 – 13:11** — Diagnosed `wsl.exe --exec swift` failure (`swiftly` shim required interactive env):
   - Symlinked `/opt/swiftly/toolchains/6.4.3/usr/bin/{swift,swiftc,sourcekit-lsp}` → `/usr/local/bin/`.
   - Re-ran live **`xdev-mcp 0.2.0` QA (`M01`–`M13`)**: **13/13 passed**, including `xtool dev build` (`Build complete! (24.61 secs)`).
-- **13:12 – 13:16** — Set up `C:\Users\qoyum\Documents\XDevQATest` as a full SwiftUI + xtool project (`Package.swift`, `xtool.yml`, `XDevQATestApp.swift`, `ContentView.swift` with `Tap test` counter); verified `xtool dev build` (`23.71 secs`). Configured Antigravity `C:\Users\qoyum\.gemini\antigravity\mcp_config.json` to load `xdev-mcp`.
+- **13:12 – 13:16** — Set up `C:\Users\YourName\Documents\XDevQATest` as a full SwiftUI + xtool project (`Package.swift`, `xtool.yml`, `XDevQATestApp.swift`, `ContentView.swift` with `Tap test` counter); verified `xtool dev build` (`23.71 secs`). Configured Antigravity `C:\Users\YourName\.gemini\antigravity\mcp_config.json` to load `xdev-mcp`.
 - **13:20 – 13:30** — Recorded findings in `docs/TEST.md` (`78eab27`, `b7a49cf`) and created `docs/USER-TEST-GUIDE.md`. Ran full `xdev-mcp 0.2.0` tool sweep on `XDevQATest`:
   - Passed: `open_project`, `check_setup`, `check_swift`, `format_swift`, `lsp_completion`, `build` (`1.81 secs`).
   - Noted: `lsp_hover`/`lsp_definition` returned `null` on cold one-shot `sourcekit-lsp`; `list_files` includes `xtool/XDevQATest.app/Info.plist`.
