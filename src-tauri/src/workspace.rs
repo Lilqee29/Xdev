@@ -10,15 +10,15 @@ fn safe_component(name: &str) -> bool {
     !name.is_empty() && !name.starts_with('.') && !name.contains(['\\', ':'])
         && !name.chars().any(|c| c.is_control())
         && !name.ends_with(['.', ' '])
-        && !matches!(lower.as_str(), "node_modules" | "build" | "dist" | "target" | "credentials" | "secrets")
+        && !matches!(lower.as_str(), "xtool" | "node_modules" | "build" | "dist" | "target" | "credentials" | "secrets")
         && !lower.contains("password") && !lower.contains("credential") && !lower.contains("secret")
         && !lower.contains("token") && !lower.contains("keychain")
 }
 
 fn editable(name: &str) -> bool {
-    safe_component(name) && (name == "Package.resolved" || Path::new(name).extension()
+    safe_component(name) && (matches!(name, "Package.resolved" | "Dockerfile" | "Makefile" | "CMakeLists.txt") || Path::new(name).extension()
         .and_then(|e| e.to_str()).is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(),
-            "swift" | "md" | "txt" | "yml" | "yaml" | "plist" | "strings" | "entitlements" | "storyboard" | "xib" | "json" | "js" | "jsx" | "ts" | "tsx" | "html" | "css" | "rs" | "toml" | "py" | "sh")))
+            "swift" | "md" | "txt" | "yml" | "yaml" | "plist" | "strings" | "entitlements" | "storyboard" | "xib" | "json" | "js" | "jsx" | "ts" | "tsx" | "html" | "css" | "rs" | "toml" | "py" | "sh" | "ps1" | "c" | "h" | "cpp" | "hpp" | "cs" | "java" | "go" | "sql" | "xml" | "kt" | "vue" | "scss" | "bat" | "rb" | "php")))
 }
 
 fn is_link(meta: &fs::Metadata) -> bool {
@@ -61,8 +61,9 @@ pub fn confined_file(root: &Path, relative: &str) -> Result<PathBuf, String> {
     Ok(resolved)
 }
 
-pub fn list_files(root: &Path) -> Vec<String> {
+fn scan_tree(root: &Path) -> (Vec<String>,Vec<String>) {
     let mut result = Vec::new();
+    let mut folders = Vec::new();
     let mut visited = 0;
     let mut stack = vec![(root.to_path_buf(), String::new(), 0usize)];
     while let Some((dir, prefix, depth)) = stack.pop() {
@@ -76,13 +77,16 @@ pub fn list_files(root: &Path) -> Vec<String> {
             let relative = if prefix.is_empty() { name.clone() } else { format!("{prefix}/{name}") };
             let Ok(meta) = fs::symlink_metadata(entry.path()) else { continue };
             if is_link(&meta) { continue; }
-            if meta.is_dir() { stack.push((entry.path(), relative, depth + 1)); }
+            if meta.is_dir() { folders.push(relative.clone()); stack.push((entry.path(), relative, depth + 1)); }
             else if meta.is_file() && meta.len() <= MAX_FILE_BYTES && editable(&name) { result.push(relative); }
         }
     }
-    result.sort();
-    result
+    result.sort(); folders.sort();
+    (result,folders)
 }
+pub fn list_tree(root:&Path)->(Vec<String>,Vec<String>){scan_tree(root)}
+pub fn list_files(root:&Path)->Vec<String>{scan_tree(root).0}
+pub fn list_folders(root:&Path)->Vec<String>{scan_tree(root).1}
 
 pub fn read_text(root: &Path, relative: &str) -> Result<String, String> {
     let path = confined_file(root, relative)?;
@@ -135,9 +139,43 @@ pub fn create_text(root:&Path,relative:&str)->Result<(),String>{
     Ok(())
 }
 
+// Create one folder within an existing confined parent. No recursive writes.
+pub fn create_folder(root:&Path,relative:&str)->Result<(),String>{
+    let parts:Vec<_>=relative.split('/').collect();
+    if parts.len()>20 || !parts.iter().all(|p|safe_component(p)){return Err("Use a safe relative folder path.".into());}
+    let mut parent=root.to_path_buf();
+    for part in &parts[..parts.len()-1]{
+        parent.push(part);
+        let meta=fs::symlink_metadata(&parent).map_err(|_|"Parent folder does not exist.")?;
+        if is_link(&meta)||!meta.is_dir(){return Err("Invalid or linked parent folder.".into());}
+    }
+    let parent=parent.canonicalize().map_err(|_|"Cannot resolve parent folder.")?;
+    if !parent.starts_with(root){return Err("Folder is outside the project.".into());}
+    fs::create_dir(parent.join(parts[parts.len()-1])).map_err(|_|"Folder already exists or could not be created.".into())
+}
+pub fn delete_text(root:&Path,relative:&str,expected:&str)->Result<(),String>{
+    let path=confined_file(root,relative)?;
+    if read_text(root,relative)?!=expected{return Err("File changed on disk; refresh and review before deleting.".into());}
+    if confined_file(root,relative)?!=path{return Err("File moved; refresh first.".into());}
+    fs::remove_file(path).map_err(|_|"Could not delete the file.".into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn folders_and_guarded_delete(){
+        let t=tempfile::tempdir().unwrap();let root=canonical_root(t.path()).unwrap();
+        create_folder(&root,"Sources").unwrap();create_folder(&root,"Sources/Empty").unwrap();
+        assert_eq!(list_folders(&root),["Sources","Sources/Empty"]);
+        assert!(create_folder(&root,"../Escape").is_err());
+        assert!(create_folder(&root,"Missing/Sub").is_err());
+        create_text(&root,"Sources/Empty/New.swift").unwrap();
+        assert!(delete_text(&root,"Sources/Empty/New.swift","different").is_err());
+        delete_text(&root,"Sources/Empty/New.swift","").unwrap();
+        assert!(!root.join("Sources/Empty/New.swift").exists());
+        assert!(root.join("Sources/Empty").is_dir());
+    }
     #[test]
     fn editable_file_roundtrip_and_traversal_denial() {
         let sandbox = tempfile::tempdir().unwrap();

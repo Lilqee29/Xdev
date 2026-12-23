@@ -1,11 +1,11 @@
-//! Explicit, no-install staging of a verified upstream xtool AppImage.
+//! Verified upstream xtool staging and separately confirmed, no-overwrite per-user activation.
 use reqwest::{blocking::Client, redirect::Policy, Url};
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
-    fs::{self, File}, io::{self, Read, Write}, path::Path,
-    process::{Command, Stdio}, sync::{atomic::{AtomicBool, Ordering}, mpsc},
+    fs::{self, File}, io::{self, Read, Write}, path::{Path, PathBuf},
+    process::{Command, Stdio}, sync::{atomic::{AtomicBool, Ordering}, mpsc, Mutex},
     thread, time::{Duration, Instant},
 };
 use tauri::{AppHandle, Emitter, State};
@@ -16,6 +16,75 @@ const MAX_METADATA: u64 = 1_048_576;
 const MAX_APPIMAGE: u64 = 512 * 1_048_576;
 const PROBE_TIMEOUT: Duration = Duration::from_secs(8);
 static STAGING: AtomicBool = AtomicBool::new(false);
+static SETUP_CONSOLE: AtomicBool = AtomicBool::new(false);
+// Only a successful native download/reuse can authorize activation. No path or hash is accepted from IPC.
+static PENDING: Mutex<Option<PendingInstall>> = Mutex::new(None);
+struct PendingInstall { path: PathBuf, distro: String, checksum: String, size: u64 }
+
+fn wsl_capture(distro: Option<&str>, args: &[&str], timeout: Duration, cap: usize) -> Option<String> {
+    let mut cmd=Command::new("wsl.exe");
+    if let Some(distro)=distro {cmd.args(["--distribution",distro]);}
+    cmd.arg("--exec").args(args);
+    crate::device_lab::capture(cmd,timeout,cap)
+}
+fn selected_distro(project: Option<&Path>) -> Result<String,String>{
+    let target=project.and_then(Path::to_str).and_then(|p|crate::xtool::wsl_target(p).ok());
+    let name=wsl_capture(target.as_ref().and_then(|t|t.distribution.as_deref()),&["printenv","WSL_DISTRO_NAME"],PROBE_TIMEOUT,512)
+        .ok_or("Could not identify the active WSL distribution. Start Ubuntu and rescan.")?;
+    let name=name.trim();
+    if name.is_empty()||name.len()>128||name.starts_with('-')||name.chars().any(|c|c.is_control()||matches!(c,'/'|'\\'|':')){
+        return Err("Unsupported WSL distribution name.".into());
+    }
+    Ok(name.into())
+}
+fn remember_install(path:&Path, distro:Option<&str>, asset:&VerifiedAsset)->Result<(),String>{
+    if let Some(distro)=distro{
+        let mut pending=PENDING.lock().map_err(crate::lock_error)?;
+        *pending=Some(PendingInstall{path:path.to_path_buf(),distro:distro.into(),checksum:asset.sha256.clone(),size:asset.size});
+    }
+    Ok(())
+}
+
+// Fixed Python program: copy only the verified payload to the WSL user's local bin.
+// A same-directory temporary file + exclusive hard link prevents clobbering even on a race.
+// It never reads auth data or modifies PATH/shell profiles, and refuses root.
+const ACTIVATE_SCRIPT:&str=include_str!("activate_xtool.py");
+
+#[tauri::command]
+pub(crate) async fn activate_xtool(state:State<'_,crate::SharedState>,confirmed:bool)->Result<crate::Outcome,String>{
+    if !cfg!(windows)||!confirmed{return Err("Confirm the verified WSL installation first.".into());}
+    if state.0.lock().map_err(crate::lock_error)?.active(){return Err("Finish the active build before changing the toolchain.".into());}
+    let guard=StageGuard::acquire()?;
+    tauri::async_runtime::spawn_blocking(move||{
+        let _guard=guard;
+        let pending=PENDING.lock().map_err(crate::lock_error)?.take().ok_or("Fetch or reverify xtool in Setup before activating it.")?;
+        let path=pending.path.to_str().ok_or("Unsupported download path.")?;
+        let target=crate::xtool::wsl_target(path)?;
+        if target.distribution.as_ref().is_some_and(|d|!d.eq_ignore_ascii_case(&pending.distro)){
+            return Err("The download is inside a different WSL distribution. Choose a Windows drive folder instead.".into());
+        }
+        let source=if target.distribution.is_some(){target.directory}else{
+            wsl_capture(Some(&pending.distro),&["wslpath","-a","-u",&target.directory],PROBE_TIMEOUT,8192)
+                .ok_or("Could not translate the downloaded file into WSL. Choose a local Windows drive folder.")?.trim().to_owned()
+        };
+        if !source.starts_with('/')||source.chars().any(|c|c.is_control()){return Err("Unsupported WSL download path.".into());}
+        let size=pending.size.to_string();
+        let result=wsl_capture(Some(&pending.distro),&["python3","-I","-c",ACTIVATE_SCRIPT,&source,&pending.checksum,&size],Duration::from_secs(180),256)
+            .ok_or("Activation could not finish. Check Python 3 and available WSL disk space, then rescan. Re-fetch to verify the file again if necessary.")?;
+        match result.trim(){
+            "EXISTS"=>Ok(crate::outcome(false,"An xtool executable or destination already exists. Nothing was replaced. Rescan or check its PATH.")),
+            "ROOT"=>Ok(crate::outcome(false,"WSL is running as root. Use your normal Linux account; XDev does not install as root.")),
+            "UNSAFE"=>Ok(crate::outcome(false,"The selected source or destination failed safety checks. No executable was installed.")),
+            "INSTALLED"=>{
+                let program=crate::xtool::resolve_xtool(Some(&pending.distro));
+                let ready=wsl_capture(Some(&pending.distro),&[&program,"--help"],PROBE_TIMEOUT,65536).is_some();
+                Ok(crate::outcome(ready,if ready{"xtool installed and XDev verified its help command. Continue to SDK and signing setup. Your own shell may still need a PATH refresh."}else{"xtool installed in ~/.local/bin but the command is not yet available or functional. Restart WSL or follow the PATH and AppImage troubleshooting guide."}))
+            },
+            _=>Err("Unexpected activation result. Rescan before retrying.".into())
+        }
+    }).await.map_err(|_|"Activation worker ended.".to_owned())?
+}
+
 
 struct StageGuard;
 impl StageGuard {
@@ -236,6 +305,7 @@ fn wsl_arch(project: Option<&Path>) -> Result<&'static str, String> {
 #[tauri::command]
 pub(crate) async fn stage_xtool(app: AppHandle, state: State<'_, crate::SharedState>) -> Result<StageResult, String> {
     let guard = StageGuard::acquire()?;
+    *PENDING.lock().map_err(crate::lock_error)?=None;
     let project = state.0.lock().map_err(crate::lock_error)?.launch_path.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
@@ -266,21 +336,82 @@ pub(crate) async fn stage_xtool(app: AppHandle, state: State<'_, crate::SharedSt
         if crate::xtool::tool_probe(project.as_deref(), "xtool", &["--help"]) {
             return Ok(StageResult::without_file("skipped", "Existing xtool is working; nothing was downloaded or changed."));
         }
+        let distro=if cfg!(windows){Some(selected_distro(project.as_deref())?)}else{None};
+        if let Some(ref d)=distro{
+            let raw=wsl_capture(Some(d),&["uname","-m"],PROBE_TIMEOUT,32).ok_or("Could not verify the selected WSL architecture.")?;
+            if architecture(&raw)!=Some(arch){return Err("The selected distribution architecture changed. Rescan and retry.".into());}
+        }
         let asset = release_metadata(arch)?;
         let destination = dir.join(&asset.filename);
         let display = chosen.join(&asset.filename);
         if existing_verified(&destination, &asset)? {
-            return Ok(StageResult::file("already_staged", "Already downloaded and verified in this folder; the file was not changed. Installation is still manual.", &display, &asset));
+            remember_install(&display,distro.as_deref(),&asset)?;
+            return Ok(StageResult::file("already_staged", "Already downloaded and verified. Activate the existing file or keep it for manual installation.", &display, &asset));
         }
         // Reconfirm the CLI before starting the potentially large transfer.
         if crate::xtool::tool_probe(project.as_deref(), "xtool", &["--help"]) {
             return Ok(StageResult::without_file("skipped", "Existing xtool is working; no AppImage download was needed."));
         }
         download_verified(&app, &dir, &destination, &asset)?;
-        Ok(StageResult::file("staged", "Downloaded and SHA-256 checked. The AppImage is staged only; use the upstream install instructions to activate it in Linux/WSL.", &display, &asset))
+        remember_install(&display,distro.as_deref(),&asset)?;
+        Ok(StageResult::file("staged", "Downloaded and SHA-256 checked. Activate it in WSL using the separate install button.", &display, &asset))
     }).await.map_err(|_| "AppImage staging did not complete.".to_owned())?
 }
 
+// Allow only fixed official destinations. No arbitrary URL or browser credentials.
+#[tauri::command]
+pub(crate) fn open_setup_page(app:AppHandle,page:String)->Result<(),String>{
+    use tauri_plugin_opener::OpenerExt;
+    let url=match page.as_str(){
+        "xcode"=>"https://developer.apple.com/download/all/?q=Xcode",
+        "xtool"=>"https://xtool.sh/documentation/xtool/installation-linux/",
+        "swift"=>"https://swift.org/install/linux/",
+        "wsl"=>"https://learn.microsoft.com/windows/wsl/install",
+        _=>return Err("Unknown setup guide.".into())
+    };
+    app.opener().open_url(url,None::<&str>).map_err(|_|"Could not open the official guide in your browser.".into())
+}
+#[tauri::command]
+pub(crate) async fn choose_xcode_archive(app:AppHandle,state:State<'_,crate::SharedState>)->Result<Option<String>,String>{
+    if !cfg!(windows){return Err("This archive path helper requires Windows with WSL.".into());}
+    let project=state.0.lock().map_err(crate::lock_error)?.launch_path.clone();
+    tauri::async_runtime::spawn_blocking(move||{
+        let distro=selected_distro(project.as_deref())?;
+        let Some(file)=app.dialog().file().add_filter("Xcode archive",&["xip"]).blocking_pick_file() else{return Ok(None);};
+        let path=file.into_path().map_err(|_|"Select a local Xcode archive.")?;
+        if !path.extension().and_then(|e|e.to_str()).is_some_and(|e|e.eq_ignore_ascii_case("xip"))||!path.is_file(){return Err("Select the downloaded Xcode .xip file.".into());}
+        let target=crate::xtool::wsl_target(path.to_str().ok_or("Unsupported archive path.")?)?;
+        let converted=if let Some(source)=target.distribution{
+            if !source.eq_ignore_ascii_case(&distro){return Err("The archive is in another WSL distribution. Move it to a Windows drive folder or select the correct distribution.".into());}
+            target.directory
+        }else{
+            wsl_capture(Some(&distro),&["wslpath","-a","-u",&target.directory],PROBE_TIMEOUT,8192).ok_or("Could not translate the archive path.")?.trim().to_owned()
+        };
+        if !converted.starts_with('/')||converted.chars().any(|c|c.is_control()){return Err("Unsupported archive path.".into());}
+        Ok(Some(converted))
+    }).await.map_err(|_|"Archive selection did not complete.".to_owned())?
+}
+// Signing credentials belong to xtool and Apple, never the WebView or its PTY.
+// A separately created console has no pipes/listeners back into XDev.
+#[tauri::command]
+pub(crate) async fn open_xtool_setup(state:State<'_,crate::SharedState>,confirmed:bool)->Result<crate::Outcome,String>{
+    if !confirmed||!cfg!(windows){return Err("Confirm opening the separate xtool setup console.".into());}
+    let project={let session=state.0.lock().map_err(crate::lock_error)?;if session.active(){return Err("Finish the active build before configuring signing.".into());}session.launch_path.clone()};
+    tauri::async_runtime::spawn_blocking(move||{
+        let distro=selected_distro(project.as_deref())?;
+        let program=crate::xtool::resolve_xtool(Some(&distro));
+        if wsl_capture(Some(&distro),&[&program,"--help"],PROBE_TIMEOUT,65536).is_none(){return Err("xtool is not available in the active WSL distribution. Activate it and rescan first.".into());}
+        let mut cmd=Command::new("wsl.exe");
+        cmd.args(["--distribution",&distro,"--exec",&program,"setup"]);
+        #[cfg(windows)] { use std::os::windows::process::CommandExt; cmd.creation_flags(0x00000010); }
+        if SETUP_CONSOLE.compare_exchange(false,true,Ordering::AcqRel,Ordering::Acquire).is_err(){return Err("xtool setup is already open. Complete or close that console first.".into());}
+        match cmd.spawn(){
+            Ok(mut child)=>{thread::spawn(move||{let _=child.wait();SETUP_CONSOLE.store(false,Ordering::Release);});},
+            Err(_)=>{SETUP_CONSOLE.store(false,Ordering::Release);return Err("Could not open the separate xtool setup console.".into());}
+        }
+        Ok(crate::outcome(true,"Opened xtool setup in a separate console. Complete the prompts there, then rescan."))
+    }).await.map_err(|_|"Setup console could not be opened.".to_owned())?
+}
 #[cfg(test)]
 mod tests {
     use super::*;

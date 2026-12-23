@@ -85,11 +85,11 @@ fn compare(installed: Option<Version>, stable: Option<Version>, prerelease: Opti
 fn local_version(project: Option<&Path>) -> Option<Version> {
     let mut command = if cfg!(windows) {
         let mut command = Command::new("wsl.exe");
-        if let Some(path) = project {
-            let target = crate::xtool::wsl_target(path.to_str()?).ok()?;
-            if let Some(distro) = target.distribution { command.args(["--distribution", &distro]); }
-        }
-        command.args(["--exec", "xtool", "--version"]);
+        let target=project.and_then(Path::to_str).and_then(|p|crate::xtool::wsl_target(p).ok());
+        let distro=target.as_ref().and_then(|t|t.distribution.as_deref());
+        if let Some(distro)=distro{command.args(["--distribution",distro]);}
+        let program=crate::xtool::resolve_xtool(distro);
+        command.args(["--exec", &program, "--version"]);
         command
     } else if cfg!(target_os = "linux") {
         let mut command = Command::new("xtool");

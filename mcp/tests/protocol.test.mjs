@@ -59,7 +59,7 @@ function createMcpClient(env = {}) {
   return { request, notify, close };
 }
 
-test('MCP stdio protocol enforces approvals, workspace confinement, and exposes all 18 tools', async () => {
+test('MCP stdio protocol enforces approvals, workspace confinement, and exposes all 21 tools', async () => {
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'xdev-mcp-proto-'));
   const client = createMcpClient({ XDEV_MCP_POLICY: 'require-approval' });
   try {
@@ -69,7 +69,8 @@ test('MCP stdio protocol enforces approvals, workspace confinement, and exposes 
       clientInfo: { name: 'protocol-test', version: '0.2.0' },
     });
     assert.equal(init.result.serverInfo.name, 'xdev-mcp');
-    assert.equal(init.result.serverInfo.version, '0.2.0');
+    const pkg = JSON.parse(await fs.readFile(new URL('../package.json', import.meta.url), 'utf8'));
+    assert.equal(init.result.serverInfo.version, pkg.version);
     client.notify('notifications/initialized');
 
     const listed = await client.request('tools/list');

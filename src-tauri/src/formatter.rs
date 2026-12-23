@@ -1,18 +1,12 @@
 //! Fixed Swift formatter command, input/output through pipes only. No shell, project execution or file writes.
 use std::{io::{Read, Write}, path::Path, process::{Command, Stdio}, sync::mpsc, thread, time::{Duration, Instant}};
 const MAX: usize = 2*1024*1024;
-fn command_for(project: &Path) -> Result<Command,String> {
-    if cfg!(windows) {
-        let target=crate::xtool::wsl_target(project.to_str().ok_or("Unsupported project path.")?)?;
-        let mut cmd=Command::new("wsl.exe");
-        if let Some(distro)=target.distribution {cmd.args(["--distribution",&distro]);}
-        cmd.args(["--exec","swift","format"]);
-        #[cfg(windows)] {use std::os::windows::process::CommandExt;cmd.creation_flags(0x08000000);}
-        Ok(cmd)
-    } else if cfg!(target_os="linux") {let mut cmd=Command::new("swift");cmd.arg("format");Ok(cmd)}
-    else {Err("Swift formatting requires Windows/WSL or Linux.".into())}
+fn command_for(project: Option<&Path>) -> Result<Command,String> {
+    if !cfg!(windows)&&!cfg!(target_os="linux"){return Err("Swift formatting requires Windows/WSL or Linux.".into());}
+    let distro=if cfg!(windows){project.map(|p|crate::xtool::wsl_target(p.to_str().ok_or("Unsupported project path.")?)).transpose()?.and_then(|t|t.distribution)}else{None};
+    let mut cmd=crate::swift_tools::command(distro.as_deref(),None,"swift");cmd.arg("format");Ok(cmd)
 }
-fn format(project:&Path, content:String)->Result<String,String>{
+fn format(project:Option<&Path>, content:String)->Result<String,String>{
     if content.len()>MAX{return Err("Swift source exceeds 2 MiB.".into());}
     let mut command=command_for(project)?;
     let mut child=command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|_|"Could not start Swift formatter. Install Swift 6 or later in your WSL environment.")?;
@@ -26,10 +20,10 @@ fn format(project:&Path, content:String)->Result<String,String>{
     }}
 }
 #[tauri::command]
-pub(crate) async fn format_swift(state:tauri::State<'_,crate::SharedState>, content:String)->Result<String,String>{
+pub(crate) async fn format_swift(state:tauri::State<'_,crate::SharedState>, content:String,scratch:bool)->Result<String,String>{
     if content.len()>MAX{return Err("Swift source exceeds 2 MiB.".into());}
-    let path=state.0.lock().map_err(crate::lock_error)?.launch_path.clone().ok_or("Open a project first.")?;
-    tauri::async_runtime::spawn_blocking(move||format(&path,content)).await.map_err(|_|"Formatter could not complete.".to_owned())?
+    let path=if scratch{None}else{Some(state.0.lock().map_err(crate::lock_error)?.launch_path.clone().ok_or("Open a project first.")?)};
+    tauri::async_runtime::spawn_blocking(move||format(path.as_deref(),content)).await.map_err(|_|"Formatter could not complete.".to_owned())?
 }
 #[cfg(test)]
-mod tests{use super::*;#[test]fn fixed_command_arguments(){let sample=if cfg!(windows){Path::new(r"C:\\Some Project")}else{Path::new("/tmp/project")};let cmd=command_for(sample).unwrap();let args=cmd.get_args().map(|x|x.to_string_lossy().to_string()).collect::<Vec<_>>();if cfg!(windows){assert_eq!(args,["--exec","swift","format"]);}else{assert_eq!(args,["format"]);}}}
+mod tests{use super::*;#[test]fn fixed_command_arguments(){let sample=if cfg!(windows){Path::new(r"C:\\Some Project")}else{Path::new("/tmp/project")};let cmd=command_for(Some(sample)).unwrap();let args=cmd.get_args().map(|x|x.to_string_lossy().to_string()).collect::<Vec<_>>();if cfg!(windows){assert_eq!(args[0],"--exec");assert!(args[1].ends_with("swift"));assert_eq!(args[2],"format");}else{assert_eq!(args,["format"]);}}}

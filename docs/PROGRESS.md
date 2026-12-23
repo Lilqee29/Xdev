@@ -100,3 +100,23 @@ Implemented opt-in scoped SourceKit-LSP stdio bridge, native WSL cwd/URI resolut
 ## 0.5.0 — Agent-ready workspace synchronization
 Author: ChatGPT (lead agent) · 2026-12-22.
 MCP work left untouched for parallel agents. Added active-file polling and focus/manual refresh, external change flags, Monaco side-by-side review, exact-version guarded Rust saves and save-all. 28 JavaScript tests passed; mocked native Chromium smoke verified external edit, diff, keep editor, stale save refusal and disk reload. First browser attempt could not connect to separately launched server; running server and test in the same shell fixed it. Rust compiler unavailable locally; native CI and physical device gates remain. No automatic merge or cross-process locking. See WORKSPACE-SYNC.md.
+
+## 0.6.0 reliability update — ChatGPT, 2026-12-22
+Source changes based on the owner’s USB troubleshooting and session log. See [Device Lab](DEVICE-LAB.md) for fixes, limits, and retest order. The existing 0.5.0 main branch remains the known baseline until the candidate is verified.
+
+## 0.6.1 — ChatGPT, 2026-12-22
+Owner requested nested folders, deletion, icons, marketplace and MCP guide. See [workspace update](WORKSPACE-061.md) for implemented scope, local verification and retest checklist. The 0.6.0 Windows run initially failed on the MCP version assertion and was restarted after correcting the version comparison.
+
+- 0.8.0 settings UI (ChatGPT UI agent): central Settings shell, connection mode selection, managed wireless pairing/discovery/connect controls, protected output label, draggable and keyboard-adjustable explorer/device/output panels, strict local geometry persistence, setup and device-tools integration. Physical-device testing of these new UI flows remains pending; mocked native tests verify rendering and command routing only.
+
+## 0.8.0 — Wireless-first integration
+Author: ChatGPT (lead), wireless/backend, workspace UI and marketplace collaborators — 2026-12-22.
+Owner proved the Windows classic wireless pairing/tunnel/installation after a narrow temporary firewall rule and a signed WSL IPA build, with USB disconnected. See WIRELESS-BASELINE.md. Source implementation integrates that route, optional userspace mode, device settings, persistent panel sizing, protected progress, explicit USB sharing and pairing checks, opt-in isolated missing Windows device package installation and reviewed static Open VSX downloads. Existing MCP and editor workflows retained. See XDEV-080.md for problem/fix log and acceptance tests. Native Windows compilation and physical GUI hardware tests are separate gates.
+
+- 0.8.1 (ChatGPT): live Wi-Fi status and Run wait, interactive PTY terminal, clearer reviewed snippet installation; see docs/XDEV-081.md.
+
+- 0.8.2 (ChatGPT): clean setup activation and prompts, wireless transition check, general workspaces, monochrome icon; see docs/XDEV-082.md.
+- 0.8.3 (ChatGPT): native local recent project history, restore editor tabs/cursor, optional reopen, safer workspace read/close and terminal origin; owner confirmed hotspot. See docs/XDEV-083.md.
+- 0.8.4 (ChatGPT): standalone signed IPA, last verified connection reconnect, native preflight reservation/cancellation, stage progress and timeout recovery. UI/UX handoff prepared; see docs/XDEV-084.md and docs/UI-UX-HANDOFF.md.
+- 0.8.5 (ChatGPT): bounded, approved wireless DVT screenshot in device panel; memory-only terminal continuity across application pages. 0.8.4 Windows CI passed. See docs/XDEV-085.md.
+- GitHub organization (ChatGPT): current README, six browser-demo screenshots, contribution/security guidelines, PR template and policy check, first preview release notes and guarded publication workflow.

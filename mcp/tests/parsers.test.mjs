@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   containsDarwinSdk,
+  parseBuildDiagnostics,
   parseSwiftDiagnostics,
   parseUsbipdList,
   parseWslTarget,
@@ -90,4 +91,10 @@ test('parseUsbipdList extracts BUSID, VID:PID, state, and Apple flag', () => {
     isApple: true,
   });
   assert.equal(devices[1]?.isApple, false);
+});
+
+test('provisioning progress is not a signing failure; mux errors are actionable', () => {
+  assert.deepEqual(parseBuildDiagnostics(['[Provisioning] 0%', '[Provisioning] 100%']), []);
+  assert.equal(parseBuildDiagnostics(['Error: muxError'])[0].severity, 'error');
+  assert.match(parseBuildDiagnostics(['opTimeout'])[0].hint, /USB ownership/);
 });

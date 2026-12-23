@@ -128,3 +128,15 @@ Stop after three attempts at the same failure and add the redacted problem to `d
      - `pymobiledevice3 developer core-device screen-capture screenshot` and `display serve-web` support `--remotepairing` (userspace Wi-Fi tunnel, no root/admin) and `remote pair-host` (iOS 27+) once paired on the host.
 7. **Still pending physical iPhone verification**:
    - [ ] Desktop **Run project** (`D03`), tap interaction (`D04`), MCP `xdev_run` (`D08`), wireless deploy (`V08`), and screenshot/mirroring (`V02`–`V05`, `V09`).
+
+## 0.6.0 focused retest
+Follow [Device Lab checklist](DEVICE-LAB.md) before repeating installation, signing, or screenshot tests.
+
+## 0.6.1 workspace retest
+See [Workspace, Marketplace & MCP checklist](WORKSPACE-061.md).
+
+## 0.8.5 signed-off hardware checklist (pending)
+- [ ] Wireless single-frame screenshot on home network and hotspot, compare with counter app.
+- [ ] Clear / disconnect discards screenshot; no automatic capture.
+- [ ] Terminal output survives navigation to Settings and back.
+- [ ] Windows native screenshot errors and binary IPC; live preview/touch remain separate.

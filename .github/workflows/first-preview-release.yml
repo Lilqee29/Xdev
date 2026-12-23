@@ -1,0 +1,47 @@
+name: Publish first developer preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/first-preview-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: xdev-first-preview
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the exact successful installer build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run view 51282761410 --json conclusion,headSha --jq '(.conclusion == "success" and .headSha == "94dc1f59efab171a0be4b4c88390c55ec0079c00")' | grep -Fx true
+          gh run download 51282761410 --name xdev-windows-x64-installer --dir .tmp/release-085
+          mapfile -t assets < <(find .tmp/release-085 -type f -name '*.exe')
+          test "${#assets[@]}" -eq 1
+          cp "${assets[0]}" .tmp/release-085/XDev-0.8.5-windows-x64-setup.exe
+          cd .tmp/release-085
+          sha256sum XDev-0.8.5-windows-x64-setup.exe > SHA256SUMS.txt
+      - name: Publish pre-release and verified installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view v0.8.5 >/dev/null 2>&1; then
+            echo "v0.8.5 already exists; refusing to overwrite it."
+            exit 0
+          fi
+          gh release create v0.8.5 \
+            .tmp/release-085/XDev-0.8.5-windows-x64-setup.exe .tmp/release-085/SHA256SUMS.txt \
+            --target 94dc1f59efab171a0be4b4c88390c55ec0079c00 \
+            --prerelease --latest=false --title "XDev 0.8.5 — First developer preview" \
+            --notes-file docs/RELEASE-0.8.5.md

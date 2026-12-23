@@ -1,4 +1,10 @@
-# XDev — 0.1.0-alpha.1
+# XDev release history
+
+## Current preview: 0.8.5
+
+[GitHub Releases](https://github.com/Lilqee29/Xdev/releases) · [Release notes](docs/RELEASE-0.8.5.md) · [Verified installer build](https://github.com/Lilqee29/Xdev/actions/runs/51282761410) · [Screenshots](docs/SCREENSHOTS.md). Windows CI succeeded; physical-device regression is pending. The entries below are historical development notes, not current installer status.
+
+## 0.1.0-alpha.1
 
 Developer preview, not production-ready or a finished IDE.
 
@@ -78,3 +84,34 @@ Opt-in WSL SourceKit-LSP, completion, hover, semantic markers, project-local nav
 ## 0.5.0 — Agent-ready workspace synchronization (source preview)
 
 Author: ChatGPT · 22 December 2026. Active-file polling, focus/manual refresh, external change review with Monaco diff, and native expected-version save guards. 28 JavaScript tests and mocked native browser smoke passed. Rust/Windows build and installer availability pending; no public release published. [Technical notes](docs/WORKSPACE-SYNC.md).
+
+## 0.6.0 — Device Connection & Reliability (candidate)
+- Device Lab in Setup → Connect: USB ownership, Windows USB mux, WSL USB/mux/device count, user-confirmed attach/detach and opt-in polling.
+- Swiftly fallback in WSL and native Swift scratch formatting.
+- MCP 0.2.1 corrects false USB attach success and provisioning progress errors.
+- [Retest plan](docs/DEVICE-LAB.md). Windows build and real-device validation are separate gates; no release or installer success is assumed.
+
+## 0.6.1 — Workspace, Marketplace & MCP Guide (candidate)
+Nested folders, confirmed file deletion, language icons, Open VSX read-only search with manual static snippet import, and an in-app MCP setup and tool reference. See [verification and test plan](docs/WORKSPACE-061.md). No new installer is claimed until Windows CI succeeds.
+
+## 0.8.0 — Wireless-first workspace (development candidate)
+Author: ChatGPT · 22 December 2026. Skips 0.7.0 by owner request. Includes the existing 0.6.1 work, central settings, persistent resizable panels, protected live progress, managed pairing/tunnel and signed wireless Run pipeline, USB share controls and pairing checks, optional isolated missing device CLI installation, and reviewed static Open VSX snippet installation. The owner had already completed the CLI wireless signed IPA installation on real hardware. New integrated GUI verification and installer availability are separate gates.
+
+[Technical notes and acceptance checklist](docs/XDEV-080.md) · [Real hardware baseline](docs/WIRELESS-BASELINE.md). No public release yet.
+
+## 0.8.1 development preview
+
+See [0.8.1 patch notes and Windows retest](docs/XDEV-081.md). No public release yet.
+
+## 0.8.2 development preview
+
+See [0.8.2 notes and reliability checklist](docs/XDEV-082.md).
+
+## 0.8.3 development preview
+Recent projects, workspace/tab restoration, local-only history controls, native close warning, safer file reads and terminal workspace context. Owner-confirmed hotspot success. See [0.8.3 notes](docs/XDEV-083.md).
+
+## 0.8.4 development preview
+Standalone signed IPA packaging, reconnect last verified iPhone, native service preflight, stage timers and cancellation guard. [Candidate notes](docs/XDEV-084.md) · [0.9 UI/UX handoff](docs/UI-UX-HANDOFF.md).
+
+## 0.8.5 development preview
+On-demand wireless device screenshot and memory-only terminal continuity across workspace navigation. [Candidate notes](docs/XDEV-085.md).

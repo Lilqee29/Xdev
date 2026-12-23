@@ -112,13 +112,13 @@ const RESERVED_WINDOWS_NAMES = new Set([
 ]);
 
 const SKIPPED_DIRS = new Set([
-  'node_modules', 'build', 'dist', 'target', 'credentials', 'secrets',
+  'xtool', 'node_modules', 'build', 'dist', 'target', 'credentials', 'secrets',
 ]);
 
 const ALLOWED_EXTENSIONS = new Set([
   'swift', 'md', 'txt', 'yml', 'yaml', 'plist', 'strings', 'entitlements',
   'storyboard', 'xib', 'json', 'js', 'jsx', 'ts', 'tsx', 'html', 'css',
-  'rs', 'toml', 'py', 'sh',
+  'rs', 'toml', 'py', 'sh', 'ps1', 'c', 'h', 'cpp', 'hpp', 'cs', 'java', 'go', 'sql', 'xml', 'kt', 'vue', 'scss', 'bat', 'rb', 'php',
 ]);
 
 /**
@@ -153,7 +153,7 @@ export function isSafeComponent(name: string): boolean {
  */
 export function isEditableFile(name: string): boolean {
   if (!isSafeComponent(name)) return false;
-  if (name === 'Package.resolved') return true;
+  if (['Package.resolved','Dockerfile','Makefile','CMakeLists.txt'].includes(name)) return true;
   const ext = path.extname(name).slice(1).toLowerCase();
   return ext.length > 0 && ALLOWED_EXTENSIONS.has(ext);
 }

@@ -18,7 +18,8 @@ fn run(content:String)->Result<ScratchResult,String>{
     if content.len()>256*1024{return Err("Scratch script exceeds 256 KiB.".into());}
     let mut cmd=if cfg!(windows){let mut c=Command::new("wsl.exe");c.args(["--cd","/tmp","--exec","timeout"]);c}else if cfg!(target_os="linux"){let mut c=Command::new("timeout");c.current_dir("/tmp");c}else{return Err("Swift scratch requires WSL or Linux.".into());};
     #[cfg(windows)] {use std::os::windows::process::CommandExt;cmd.creation_flags(0x08000000);}
-    let mut child=cmd.args(["--kill-after=2s","15s","swift","-"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|_|"Could not start Swift. Verify Swift and GNU timeout in WSL.")?;
+    let swift=crate::swift_tools::executable(None,"swift");
+    let mut child=cmd.args(["--kill-after=2s","15s",&swift,"-"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|_|"Could not start Swift. Verify Swift and GNU timeout in WSL.")?;
     let (Some(mut input),Some(output))=(child.stdin.take(),child.stdout.take())else{let _=child.kill();let _=child.wait();return Err("Scratch process pipes unavailable.".into());};
     thread::spawn(move||{let _=input.write_all(content.as_bytes());});
     let (tx,rx)=mpsc::sync_channel(1);

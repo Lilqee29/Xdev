@@ -279,46 +279,24 @@ export async function formatSwiftSource(content: string, projectRoot?: string): 
  * Check if external `pymobiledevice3` is installed and list connected iOS devices (redacted).
  */
 export async function checkDeviceTool(): Promise<DeviceStatusResult> {
-  let hostMode: 'host' | 'wsl' | 'none' = 'none';
-  const direct = await runProcess({ command: 'pymobiledevice3', args: ['--help'] }, { timeoutMs: 5000 });
-  if (direct.ok) {
-    hostMode = 'host';
-  } else if (process.platform === 'win32') {
-    const wsl = await runProcess(buildWslCommand('pymobiledevice3', ['--help']), { timeoutMs: 5000 });
-    if (wsl.ok) {
-      hostMode = 'wsl';
-    }
+  const modes: ('host' | 'wsl')[] = process.platform === 'win32' ? ['host', 'wsl'] : ['host'];
+  const results: DeviceStatusResult[] = [];
+  for (const host of modes) {
+    const spec = (args: string[]): CommandSpec => host === 'wsl'
+      ? buildWslCommand('pymobiledevice3', args)
+      : { command: 'pymobiledevice3', args };
+    const installed = await runProcess(spec(['--help']), { timeoutMs: 5000 });
+    if (!installed.ok) continue;
+    const listed = await runProcess(spec(['usbmux', 'list']), { timeoutMs: 8000, maxOutputBytes: 131_072 });
+    let valid = false;
+    try { valid = listed.ok && Array.isArray(JSON.parse(listed.stdout)); } catch {}
+    const devices = valid ? parseConnectedDevices(listed.stdout) : [];
+    results.push({ available: true, host, devices, connectedCount: devices.length,
+      detail: !valid ? `${host}: mux probe failed or returned invalid data.` : `${host}: ${devices.length} device(s) listed.` });
   }
-
-  if (hostMode === 'none') {
-    return {
-      available: false,
-      host: 'none',
-      connectedCount: 0,
-      devices: [],
-      detail:
-        'pymobiledevice3 is not installed. Install it separately on the USB host to detect devices and capture screenshots.',
-    };
-  }
-
-  const listSpec: CommandSpec =
-    hostMode === 'wsl'
-      ? buildWslCommand('pymobiledevice3', ['usbmux', 'list'])
-      : { command: 'pymobiledevice3', args: ['usbmux', 'list'] };
-
-  const listRes = await runProcess(listSpec, { timeoutMs: 8000, maxOutputBytes: 131_072 });
-  const devices = listRes.ok ? parseConnectedDevices(listRes.stdout) : [];
-
-  return {
-    available: true,
-    host: hostMode,
-    connectedCount: devices.length,
-    devices,
-    detail:
-      devices.length > 0
-        ? `Detected ${devices.length} connected iOS device(s) via pymobiledevice3 (${hostMode}).`
-        : `pymobiledevice3 is installed (${hostMode}), but no iOS device was detected. Connect via USB, unlock, and tap Trust.`,
-  };
+  const selected = results.find(r => r.connectedCount > 0) ?? results[0];
+  return selected ? { ...selected, detail: results.map(r => r.detail).join(' ') + ' Windows and WSL USB ownership are separate; device listing does not prove deployment.' }
+    : { available: false, host: 'none', connectedCount: 0, devices: [], detail: 'pymobiledevice3 was not detected on either available host.' };
 }
 
 /**
@@ -422,22 +400,12 @@ export async function attachUsbDevice(
     const msg = `BUSID ${busId} was not found in usbipd list.`;
     return { ok: false, busId, logs: [msg], message: msg };
   }
-  logs.push(`Found ${target.name} (${target.vidPid}) in state "${target.state}".`);
-
+  if (!target.vidPid.startsWith('05ac:') || !/iphone|apple mobile device/i.test(target.name)) {
+    return { ok: false, busId, logs, message: 'Select a recognized Apple iPhone USB device.' };
+  }
+  logs.push(`Found iPhone USB device (${target.vidPid}) in state "${target.state}".`);
   if (target.state === 'Not shared') {
-    logs.push(`Device is "Not shared". Binding BUSID ${busId}...`);
-    const bindRes = await runProcess(
-      { command: 'usbipd', args: ['bind', '--busid', busId] },
-      { timeoutMs: 10_000 },
-    );
-    if (!bindRes.ok) {
-      const errMsg =
-        'usbipd bind failed (Administrator privileges are required once per device). Run PowerShell as Admin: usbipd bind --busid ' +
-        busId;
-      logs.push(errMsg);
-      return { ok: false, busId, logs, message: errMsg };
-    }
-    logs.push(`Bound BUSID ${busId}.`);
+    return { ok: false, busId, logs, message: 'Manual one-time sharing required. Review this iPhone in usbipd list, then run in Administrator PowerShell: usbipd bind --busid ' + busId };
   }
 
   if (target.state !== 'Attached') {
@@ -460,26 +428,19 @@ export async function attachUsbDevice(
     ? { command: 'wsl.exe', args: ['--distribution', distribution, '--exec', 'lsusb'] }
     : { command: 'wsl.exe', args: ['--exec', 'lsusb'] };
   const lsusbRes = await runProcess(lsusbSpec, { timeoutMs: 8000 });
-  for (const line of lsusbRes.stdout.split(/\r?\n/)) {
-    if (line.trim()) logs.push(`wsl lsusb: ${sanitizeLogLine(line.trim())}`);
-  }
-
+  const usbSeen = lsusbRes.ok && lsusbRes.stdout.split(/\s+/).some(word => word.toLowerCase() === target.vidPid);
+  logs.push(usbSeen ? 'WSL USB device detected.' : 'The selected USB vendor/product was not detected in WSL.');
   const muxSpec = distribution
-    ? { command: 'wsl.exe', args: ['--distribution', distribution, '--exec', 'pgrep', '-a', 'usbmuxd'] }
-    : { command: 'wsl.exe', args: ['--exec', 'pgrep', '-a', 'usbmuxd'] };
+    ? { command: 'wsl.exe', args: ['--distribution', distribution, '--exec', 'pgrep', '-x', 'usbmuxd'] }
+    : { command: 'wsl.exe', args: ['--exec', 'pgrep', '-x', 'usbmuxd'] };
   const muxRes = await runProcess(muxSpec, { timeoutMs: 5000 });
-  logs.push(
-    muxRes.ok
-      ? `wsl usbmuxd: ${sanitizeLogLine(muxRes.stdout.trim())}`
-      : 'usbmuxd not running in WSL yet; start usbmuxd if xtool cannot detect the device.',
-  );
-
-  return {
-    ok: true,
-    busId,
-    logs,
-    message: `BUSID ${busId} attached to WSL and verified.`,
-  };
+  logs.push(muxRes.ok ? 'WSL usbmuxd is running.' : 'WSL usbmuxd was not detected.');
+  const after = await listUsbDevices();
+  const attached = after.ok && after.devices.some(d => d.busId === busId && d.vidPid === target.vidPid && d.state === 'Attached');
+  const ok = usbSeen && muxRes.ok && attached;
+  return { ok, busId, logs, message: ok
+    ? 'USB attachment and WSL mux process verified. Pairing and deployment still need testing.'
+    : 'USB attachment health could not be verified. Refresh ownership and WSL checks.' };
 }
 
 /**
@@ -499,6 +460,10 @@ export async function detachUsbDevice(
       message: 'USBIPD detach is only supported on Windows.',
     };
   }
+  const listed = await listUsbDevices();
+  const target = listed.devices.find(d => d.busId === busId && d.vidPid.startsWith('05ac:') && /iphone|apple mobile device/i.test(d.name));
+  if (!listed.ok || !target) return { ok: false, busId, logs: [], message: 'Select a recognized iPhone from a fresh USBIPD list.' };
+  if (target.state !== 'Attached') return { ok: true, busId, logs: [], message: 'The iPhone is already not attached to WSL.' };
   const res = await runProcess(
     { command: 'usbipd', args: ['detach', '--busid', busId] },
     { timeoutMs: 10_000 },
@@ -508,12 +473,9 @@ export async function detachUsbDevice(
     .map((l) => l.trim())
     .filter(Boolean)
     .map(sanitizeLogLine);
-  return {
-    ok: res.ok,
-    busId,
-    logs,
-    message: res.ok ? `Detached BUSID ${busId} back to Windows.` : `Failed to detach BUSID ${busId}.`,
-  };
+  const after = await listUsbDevices();
+  const ok = res.ok && after.ok && after.devices.some(d => d.busId === busId && d.vidPid === target.vidPid && d.state !== 'Attached');
+  return { ok, busId, logs, message: ok ? 'USB ownership returned to Windows; mux health still needs checking.' : 'USB detach could not be verified.' };
 }
 
 /**
