@@ -8,6 +8,10 @@ The public release remains v0.8.5. The 0.9.0 candidate Windows CI passed on comm
 
 The owner reports their tests were good. The 0.9.0 candidate at `9402affa7b560f97cb6cd17435f6fe7cb4e38be6` passed 117 automated tests (69 local, 48 native Windows), all 19 browser smoke suites, TypeScript/Vite, Windows installer packaging and PR policy. [QA report](RC1-QA.md) · [latest installer](https://github.com/Lilqee29/Xdev/actions/runs/51400146841/artifacts/17691962736). Exact physical case coverage remains unreported. This is not a version-matched RC1 or 1.0 installer.
 
+## RC1 gate
+
+The 1.0.0-rc.1 manifests and in-app version are aligned. A fresh Windows build and acceptance of its exact installer are required. See [RC1 notes](RELEASE-1.0.0-rc.1.md).
+
 ## Manual acceptance
 
 Record Pass, Fail or Blocked with the exact installed version; never deliberately remove a working signing registration.

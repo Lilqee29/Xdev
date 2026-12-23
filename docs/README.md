@@ -22,3 +22,5 @@ Start with the task you want to complete. Older development notes remain availab
 - [1.0 release readiness and publication procedure](RELEASE-READINESS.md)
 
 Historic version notes and agent journals are retained. The current status above supersedes dated statements of what was pending.
+
+- [1.0.0-rc.1 release candidate notes](RELEASE-1.0.0-rc.1.md)

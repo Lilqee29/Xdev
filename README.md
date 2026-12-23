@@ -5,7 +5,7 @@
   <p>A lightweight developer workspace for Swift, powered by Tauri, WSL and xtool.</p>
   <p>
     <a href="https://github.com/Lilqee29/Xdev/releases"><img alt="Public preview v0.8.5" src="https://img.shields.io/badge/public%20preview-v0.8.5-24292f?style=flat-square"></a>
-    <a href="https://github.com/Lilqee29/Xdev/actions/runs/51372717730"><img alt="0.9.0 candidate Windows build passed" src="https://img.shields.io/badge/0.9.0%20candidate-CI%20passed-2f855a?style=flat-square"></a>
+    <a href="https://github.com/Lilqee29/Xdev/actions/runs/51400146841"><img alt="0.9.0 candidate Windows build passed" src="https://img.shields.io/badge/0.9.0%20candidate-CI%20passed-2f855a?style=flat-square"></a>
     <img alt="Windows x64" src="https://img.shields.io/badge/platform-Windows%20x64-3570bb?style=flat-square">
     <img alt="Tauri and Rust" src="https://img.shields.io/badge/desktop-Tauri%20%2B%20Rust-24292f?style=flat-square">
   </p>
@@ -14,14 +14,15 @@
 
 ![XDev 0.9.0 graphite editor, SwiftUI sample and optional device panel](docs/screenshots/090-quiet-editor.jpg)
 
-> **Developer preview.** The public release is v0.8.5; the 0.9.0 candidate has a successful Windows installer build and is undergoing acceptance testing. XDev is independent of Apple and Microsoft, requires a real iPhone for deployment, and is not a replacement for every Xcode feature.
+> **Developer preview.** The public release is v0.8.5; 1.0.0-rc.1 is in preparation and requires its own Windows CI run; the earlier 0.9.0 candidate has passed automated QA. XDev is independent of Apple and Microsoft, requires a real iPhone for deployment, and is not a replacement for every Xcode feature.
 
 ## Download
 
 | Channel | Version | Get it |
 | --- | --- | --- |
 | Public preview | 0.8.5 | [GitHub release and checksum](https://github.com/Lilqee29/Xdev/releases/tag/v0.8.5) |
-| Testing candidate | 0.9.0 | [Verified Windows installer artifact](https://github.com/Lilqee29/Xdev/actions/runs/51372717730/artifacts/17679662439) (GitHub sign-in may be required; time-limited artifact) |
+| Release candidate | 1.0.0-rc.1 | [RC1 notes](docs/RELEASE-1.0.0-rc.1.md) · [Windows CI](https://github.com/Lilqee29/Xdev/actions/workflows/windows-preview.yml) (await successful matching build) |
+| Previous testing candidate | 0.9.0 | [Verified Windows installer artifact](https://github.com/Lilqee29/Xdev/actions/runs/51400146841/artifacts/17691962736) (GitHub sign-in may be required; time-limited artifact) |
 | Source | Development | [Open pull request #7](https://github.com/Lilqee29/Xdev/pull/7) |
 
 Preview installers are unsigned; verify their source. The 0.9.0 candidate bundle is approximately 6.3 MB as an Actions ZIP, excluding your existing WSL, Swift and SDK toolchains.
