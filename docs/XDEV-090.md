@@ -43,3 +43,17 @@ The local diff browser test exposed a Monaco error when closing the comparison: 
 | --- | --- |
 | ![Setup](screenshots/090-setup.jpg) | ![Extensions](screenshots/090-extensions.jpg) |
 | ![MCP](screenshots/090-mcp.jpg) | [Return to project README](../README.md) |
+
+## Studio refinement — second design review
+Author: ChatGPT · 23 December 2026
+
+Following the owner's feedback that the first preview did not yet feel premium, this pass prioritizes a calmer, more deliberate original XDev interface: inset work surfaces, icon-first navigation with optional labels, grouped editor controls, quieter graphite surfaces, larger code line spacing and a redesigned project launcher. Existing files, terminal, device capture and settings controls are retained. The default navigation label choice is now off; saved preferences are respected.
+
+| New Studio preview | First design iteration |
+| --- | --- |
+| ![Studio workspace](screenshots/090-studio-editor.jpg) | ![Initial workspace](screenshots/090-editor.jpg) |
+| ![Studio home](screenshots/090-studio-home.jpg) | ![Initial home](screenshots/090-home.jpg) |
+| ![Studio settings](screenshots/090-studio-settings.jpg) | ![Initial settings](screenshots/090-settings.jpg) |
+| ![Studio welcome](screenshots/090-studio-welcome.jpg) | ![Initial welcome](screenshots/090-welcome.jpg) |
+
+These are local browser demo captures, not simulated native-device success. Native commands were not changed. The 0.8.5 release remains separate; Windows installer and physical regression still require verification.

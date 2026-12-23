@@ -6,7 +6,7 @@ const page=await browser.newPage({viewport:{width:1440,height:900}});
 const errors=[],outside=[];
 page.on('pageerror',e=>errors.push(String(e)));
 page.on('request',req=>{if(!req.url().startsWith('http://127.0.0.1:4173/')&&!req.url().startsWith('data:')&&!req.url().startsWith('blob:'))outside.push(req.url());});
-const screenshot=async name=>{if(process.env.XDEV_SCREENSHOTS==='1')await page.screenshot({path:'docs/screenshots/090-'+name+'.jpg',type:'jpeg',quality:86});};
+const screenshot=async name=>{if(process.env.XDEV_SCREENSHOTS==='1')await page.screenshot({path:'docs/screenshots/090-studio-'+name+'.jpg',type:'jpeg',quality:86});};
 try {
  await page.goto(process.env.XDEV_TEST_URL??'http://127.0.0.1:4173/',{waitUntil:'networkidle'});
  await page.getByText('Your iOS workspace',{exact:true}).waitFor();await screenshot('welcome');
@@ -20,6 +20,8 @@ try {
  assert.equal(await page.getByRole('button',{name:'Appearance',exact:true}).count(),1);
  await page.getByRole('button',{name:'Appearance',exact:true}).click();
  await page.getByLabel('Interface density').selectOption('compact');await page.getByLabel('Accent color').selectOption('violet');
+ await page.getByLabel('Show navigation labels').check();
+ assert.equal(await page.locator('.app-shell').getAttribute('data-nav-labels'),'true');
  await page.getByLabel('Show navigation labels').uncheck();
  await page.getByRole('button',{name:'Changed',exact:true}).click();assert.equal(await page.getByRole('button',{name:'Appearance',exact:true}).count(),1);await page.getByRole('button',{name:'All',exact:true}).click();
  assert.equal(await page.locator('.app-shell').getAttribute('data-density'),'compact');

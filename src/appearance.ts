@@ -1,6 +1,6 @@
 export type Appearance={density:'comfortable'|'compact';accent:'ice'|'blue'|'violet';navigationLabels:boolean};
 export const APPEARANCE_KEY='xdev.appearance.v1';
-export const defaultAppearance=():Appearance=>({density:'comfortable',accent:'ice',navigationLabels:true});
+export const defaultAppearance=():Appearance=>({density:'comfortable',accent:'ice',navigationLabels:false});
 export function parseAppearance(value:unknown):Appearance|null{
  if(!value||typeof value!=='object'||Array.isArray(value))return null;
  const v=value as Record<string,unknown>;
