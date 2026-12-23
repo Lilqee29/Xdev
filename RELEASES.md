@@ -106,3 +106,6 @@ Recent projects, workspace/tab restoration, local-only history controls, native 
 
 ## 0.8.4 development preview
 Standalone signed IPA packaging, reconnect last verified iPhone, native service preflight, stage timers and cancellation guard. [Candidate notes](docs/XDEV-084.md) · [0.9 UI/UX handoff](docs/UI-UX-HANDOFF.md).
+
+## 0.8.5 development preview
+On-demand wireless device screenshot and memory-only terminal continuity across workspace navigation. [Candidate notes](docs/XDEV-085.md).

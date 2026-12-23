@@ -95,3 +95,8 @@ Skip 0.7.0. Preserve 0.6.1's project/editor/MCP functionality. See [owner-confir
 - [x] Native preflight guard and stage/elapsed progress, cancellation prevents next stage.
 - [ ] Native Windows CI and real hotspot/USB/failure/reconnect/IPA test.
 - [x] Prepare UI/UX page inventory and acceptance gates for owner-supplied references (no 0.9 redesign yet).
+
+## 0.8.5 — Device snapshot and terminal continuity
+- [x] On-demand wireless screenshot with explicit consent and bounded binary IPC.
+- [x] Keep terminal views and scrollback across page navigation, memory only.
+- [ ] Windows CI and owner hardware validation of screenshot and terminal continuity.

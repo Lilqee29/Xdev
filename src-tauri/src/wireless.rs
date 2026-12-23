@@ -33,6 +33,10 @@ impl Target {
         self.append_to(&mut cmd);
         Ok(cmd)
     }
+    pub(crate) fn screenshot(&self, path:&Path)->Result<Command,String>{
+        let mut cmd=managed_pmd(&["developer","dvt","screenshot"])?;
+        cmd.arg(path);self.append_to(&mut cmd);Ok(cmd)
+    }
     pub(crate) fn launch(&self, id: &str) -> Result<Command, String> {
         let mut cmd = managed_pmd(&["developer", "dvt", "launch", id])?;
         self.append_to(&mut cmd);

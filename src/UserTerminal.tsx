@@ -12,6 +12,7 @@ export function UserTerminal({demo,visible}:{demo:boolean;visible:boolean}){
  const [sessions,setSessions]=useState<Session[]>([]),[selected,setSelected]=useState<number|null>(null);
  const [kind,setKind]=useState<'powershell'|'wsl'>('powershell'),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
  const host=useRef<HTMLDivElement>(null),views=useRef(new Map<number,View>()),live=useRef(true);
+ const sessionsRef=useRef(sessions);sessionsRef.current=sessions;
  const report=(e:unknown)=>{if(live.current)setMessage(String(e));};
  const makeView=(session:Session)=>{
    if(views.current.has(session.id))return;
@@ -39,11 +40,11 @@ export function UserTerminal({demo,visible}:{demo:boolean;visible:boolean}){
  useEffect(()=>{
    if(demo)return;let pending=false,disposed=false;
    const timer=setInterval(async()=>{
-     if(pending||disposed||!visible)return;pending=true;
+     if(pending||disposed||sessionsRef.current.length===0)return;pending=true;
      try{
-       for(const session of sessions){
+       for(const session of sessionsRef.current){
          const view=views.current.get(session.id);if(!view)continue;
-         const packet=await invoke<Packet>('terminal_read',{id:session.id});if(disposed)return;
+         const packet=await invoke<Packet>('terminal_read',{id:session.id});if(disposed)return;if(views.current.get(session.id)!==view)continue;
          if(packet.dropped)view.term.writeln('\r\n[Terminal output truncated while inactive]\r\n');
          if(packet.bytes.length)view.term.write(Uint8Array.from(packet.bytes));
          if(session.running!==packet.running)setSessions(prev=>prev.map(s=>s.id===session.id?{...s,running:packet.running}:s));
@@ -51,7 +52,7 @@ export function UserTerminal({demo,visible}:{demo:boolean;visible:boolean}){
      }catch(e){if(!disposed)report(e);}finally{pending=false;}
    },120);
    return()=>{disposed=true;clearInterval(timer);};
- },[sessions,demo,visible]);
+ },[demo]);
  const create=async()=>{
    if(busy||demo||!window.confirm('Open an interactive local shell? Commands run with your Windows/WSL account privileges, including administrator rights if XDev is elevated. Only run trusted commands; do not enter Apple credentials or pairing codes here.'))return;
    setBusy(true);setMessage('');

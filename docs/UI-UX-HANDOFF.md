@@ -7,10 +7,10 @@ The owner will provide reference pages. 0.8.x builds functional capabilities; 0.
 | Surface | Functional baseline | UI/UX acceptance |
 |---|---|---|
 | Workspace | project history, file tree, tabs, check/format, diagnostics, Run / Build / IPA, scratch, resize controls | visible active workspace, clear primary action, useful empty states, distinguish scripts from iOS app workflows |
-| Output | protected managed output, stage/elapsed status, user terminals and sessions, problems/references | draggable height, clear stage and cancellation, terminal sidebar, keyboard navigation |
+| Output | protected managed output, stage/elapsed status, user terminals and sessions with memory-only scrollback across navigation, problems/references | draggable height, clear stage and cancellation, terminal sidebar, keyboard navigation |
 | Settings | connection, workspace layout, editor, profiles, integrations | grouped sections, predictable navigation, explain missing/verified states |
 | Onboarding | environment detection, tools and locations, prompt setup, USB/Wi-Fi | preserve existing working installation, meaningful progress, skip only verified prerequisites |
-| Devices | USB ownership, wireless pairing, discovery, reconnect, service verification | separate paired/connected/installed/launched states, no repeated pairing loops |
+| Devices | USB ownership, wireless pairing, discovery, reconnect, service verification, approved single-frame wireless screenshot | separate paired/connected/installed/launched states, no repeated pairing loops |
 | Extensions | Open VSX search and reviewed compatible snippets, import settings | clearly distinguish installable packages from unsupported executable extensions |
 | MCP | configuration guide and copyable prompts | simple client setup, version support, troubleshooting without credentials |
 | Updates | xtool check, staged activation | show current vs candidate version, review/download/activate distinctions |
@@ -23,7 +23,7 @@ The owner will provide reference pages. 0.8.x builds functional capabilities; 0.
 3. Build/installation/launch failure handling, native process cancellation and WSL descendant cleanup.
 4. Save/reopen project and restore editor metadata; crash recovery design before persisting any private unsaved source.
 5. Native interactive terminal and scrollback across navigation, trusted extension support, MCP regression.
-6. App preview / screenshot / touch control (separate hardware feasibility and supported transport).
+6. Validate the new single-frame wireless screenshot; live app preview / touch control remain separate hardware feasibility and supported transport.
 7. Public documentation, screenshots, release artifacts and security/privacy review at v1.0.
 
 ## Design constraints
