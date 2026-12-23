@@ -1,67 +1,95 @@
-# XDev
-Native iOS development on Windows, powered by your existing Swift + xtool environment in WSL.
+<div align="center">
+  <img src="public/xdev-mark.png" width="88" alt="XDev logo">
 
-**Early developer preview — not a finished replacement for an IDE.**
+  # XDev
 
-## Start here
-- [Download XDev 0.5.0 Windows x64 installer ZIP (developer preview)](https://github.com/Lilqee29/Xdev/actions/runs/51047829101/artifacts/17542609120)
-- [Preview the new Midnight workspace and onboarding](docs/MIDNIGHT-UPDATE.md)
-- [0.8.0 settings, wireless development & acceptance checklist](docs/XDEV-080.md)
-- [0.8.0 hardware baseline and wireless workflow](docs/WIRELESS-BASELINE.md)
-- [0.6.1 Workspace, Marketplace & MCP guide](docs/WORKSPACE-061.md)
-- [0.6.0 Device Lab and retest checklist](docs/DEVICE-LAB.md)
-- [Release notes and download status](RELEASES.md)
-- [Development log](docs/PROGRESS.md)
-- [Technical specification](docs/SPEC.md)
-- [Verified resources](resources/README.md)
-- [Manual hardware tests](docs/TEST.md)
-- [Browser demo verification and screenshots](docs/BROWSER-SMOKE.md)
+  **Build native iPhone apps from Windows.**
 
-The original goal is to create an editor that can build and install iOS apps on real devices without a Mac. XDev starts with an original Tauri + Rust desktop shell and a separate VS Code extension scaffold. The owner has reported that their USB-connected Hello World already builds and launches using xtool. The owner also completed the wireless pairing, signed IPA build and wireless installation workflow on real hardware via the command line. The integrated desktop workflow, launch, reconnection and touch control must be validated separately.
+  A lightweight, Tauri-based development workspace powered by Swift, WSL and xtool.
 
-## Run the desktop preview
-Requirements: Windows 10/11, WebView2, Node.js 24, Rust stable and Visual Studio C++ Build Tools (for compiling from source). Follow the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). An existing WSL environment with xtool and Swift is required for hardware Run. In a terminal at the repo root:
+  [Download preview](https://github.com/Lilqee29/Xdev/releases) · [Windows build](https://github.com/Lilqee29/Xdev/actions/runs/51282761410) · [Setup guide](resources/windows-setup.md) · [Roadmap](docs/SPEC.md) · [Report an issue](https://github.com/Lilqee29/Xdev/issues/new)
+
+  **0.8.5 · Developer preview · Windows x64**
+</div>
+
+![XDev 0.8.5 editor with sample SwiftUI code and device panel](docs/screenshots/085-editor.jpg)
+
+> XDev is an early development preview, not Apple Xcode or a production-ready IDE. You need a real iPhone for device deployment. The owner has successfully built and deployed native apps on Windows using the wireless pipeline, including over an iPhone hotspot. Some integrated features still require hardware testing.
+
+## What you can do
+
+| Workspace | Device development |
+| --- | --- |
+| Monaco code editor, Swift intelligence, formatting and diagnostics | USB device checks and ownership management |
+| Create projects, nested files, scratch scripts and recent workspaces | Pair and reconnect to an iPhone over Wi-Fi |
+| Search files and review external changes before saving | Build, sign, package IPA and install with xtool |
+| PowerShell / WSL terminal sessions and resizable panels | On-demand screenshot capture (hardware validation pending) |
+| Import supported VS Code settings and reviewed snippet packages | Protected build progress, elapsed-stage timers and cancellation |
+
+**AI integration:** A separate MCP server lets compatible clients work with approved project files and development tools. See [MCP setup](mcp/README.md).
+
+## Screenshots
+
+Actual captures of the 0.8.5 production frontend in browser-demo mode. No phone was connected for these captures, and native commands were disabled.
+
+| | |
+| --- | --- |
+| ![Welcome and recent workspace entry](docs/screenshots/085-welcome.jpg) **Workspace** | ![Settings and deployment options](docs/screenshots/085-settings.jpg) **Settings** |
+| ![Environment detection onboarding](docs/screenshots/085-setup.jpg) **Setup** | ![Extension marketplace and snippet manager](docs/screenshots/085-extensions.jpg) **Extensions** |
+| ![MCP configuration screen](docs/screenshots/085-mcp.jpg) **MCP** | [View the full screenshot gallery](docs/SCREENSHOTS.md) |
+
+## Install
+
+1. Download the Windows x64 preview from [GitHub Releases](https://github.com/Lilqee29/Xdev/releases), or use the verified [0.8.5 Actions artifact](https://github.com/Lilqee29/Xdev/actions/runs/51282761410/artifacts/17642530595) while it remains available.
+2. Run the setup EXE after verifying its origin. Preview installers are unsigned; Windows may display a publisher warning. Never bypass security checks for an unknown download.
+3. Open XDev and use **Setup** to detect existing tools. Keep working installations; follow the missing-tool guidance.
+4. Open an existing xtool project or create a SwiftUI starter, connect your iPhone in **Settings → Devices & deployment**, then select **Run**, **Build** or **IPA**.
+
+Requirements: Windows 10/11 x64, WebView2, WSL Linux distribution, Swift and compatible iOS SDK configured with xtool, valid Apple developer signing configuration and a real iPhone. The native Windows pymobiledevice3 CLI is required for wireless operations. XDev does not bundle these large development tools or collect Apple credentials. See [Windows setup](resources/windows-setup.md) and [wireless workflow](docs/WIRELESS-BASELINE.md).
+
+## Build from source
+
+Install Node.js 24, Rust stable and the [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/) (including Visual Studio C++ Build Tools).
 
 ```powershell
+git clone https://github.com/Lilqee29/Xdev.git
+cd Xdev
 npm ci
 npm run compile
 npm test
 npm run start
 ```
 
-Open your existing xtool project directory, select a Swift file, edit/save, then Run. Only run code you trust. Setup checks do not install dependencies or read credentials. Cancel stops the local build operation; it does not guarantee stopping the app on the phone.
+For the browser demo, use `npm run dev`. To package a Windows NSIS installer, run `npm run dist:win`; output is under `src-tauri/target/release/bundle/nsis/`.
 
-To package a Windows NSIS installer:
+## Roadmap and validation
 
-```powershell
-npm run dist:win
-```
+| Milestone | Status |
+| --- | --- |
+| Windows desktop build and editor | Windows CI passed |
+| USB and wireless signed app workflows | Owner-confirmed baseline; broader hardware regression pending |
+| Setup and prerequisite discovery | Implemented; clean Windows account validation pending |
+| Single-frame iPhone screenshot | Implemented; real-device validation pending |
+| Live streaming and touch control | Planned |
+| Full executable VS Code extension compatibility | Not supported |
+| 0.9 | UI and UX redesign |
+| 1.0 | Stable public release after acceptance testing |
 
-The target is `src-tauri/target/release/bundle/nsis/`. GitHub Actions is configured to build the Windows installer and upload an Actions artifact if successful; publishing a GitHub Release is a separate approval step. Artifacts are unsigned; check [Releases](https://github.com/Lilqee29/Xdev/releases) and [Actions](https://github.com/Lilqee29/Xdev/actions) for verified availability.
+## Repository guide
 
-## Structure
-- `src/`: React, TypeScript, Monaco Editor (no CDN).
-- `src-tauri/`: Rust commands, process management, Tauri security and bundling.
-- `extension/`: separate VS Code integration.
-- `resources/`: upstream project references and research; no bundled GPL tools.
-- `docs/`: requirements, logs and manual testing.
+| Path | Purpose |
+| --- | --- |
+| `src/` | React, TypeScript, Monaco, xterm |
+| `src-tauri/` | Rust desktop commands and packaging |
+| `extension/` | Separate VS Code integration |
+| `mcp/` | Standalone MCP server |
+| `docs/` | Product scope, hardware checks, design and development notes |
+| `resources/` | Upstream references, third-party notices and setup guidance |
 
-Built by Qoyum and ChatGPT collaborators. No Apple, VS Code or other product branding is used in the desktop UI.
+[Release history](RELEASES.md) · [Development journal](docs/PROGRESS.md) · [0.8.5 notes](docs/XDEV-085.md) · [Hardware checklist](docs/TEST.md) · [0.9 design handoff](docs/UI-UX-HANDOFF.md)
 
-### Personal workspace (0.1.1)
-Open **Profile** to customize your local display alias and editor, **Extensions** to toggle bundled snippets and editor tools, and Ctrl+P to quickly switch files. See [the update notes](docs/PROFILE-UPDATE.md). Signing accounts are managed outside XDev; local preferences are not a cloud account or secure credential store.
+## Contributing
 
-### Midnight workspace (0.1.2)
-A redesigned navy-and-ice-blue interface with a dedicated xtool **Updates** page. Upstream monitoring is read-only: it does not install release binaries, modify your WSL environment, or access authentication. See [the design and updater notes](docs/MIDNIGHT-UPDATE.md).
+Read [CONTRIBUTING.md](CONTRIBUTING.md), [pull request rules](docs/PULL-REQUEST-RULES.md) and [security guidance](SECURITY.md). Do not publish device identifiers, screenshots containing private information, credentials, signing files or pairing records. Use a focused branch, tests and a clear PR.
 
-### Editor interoperability (0.2.0 source)
-Format Swift via Swift 6+ in WSL, or JSON, JS, TS, HTML and CSS via Monaco. Import supported VS Code settings and snippet packs from the Extensions page; arbitrary extension execution is not supported. [Editor guide](docs/EDITOR-INTEROP.md).
-
-### Ink workspace (0.3.0 source)
-Create a SwiftUI starter or new source file, open an in-memory scratch workspace, use the Problems panel and Check Code, or build without deploying to a phone. [Workspace guide](docs/INK-WORKSPACE.md).
-
-### Swift intelligence (0.4.0 source)
-Connect SourceKit-LSP for a trusted SwiftPM project in WSL, with completion, hover, semantic diagnostics and local navigation. Multiple tabs, reference split, bounded project search, and explicit trusted scratch script execution. [Swift engine guide](docs/SWIFT-ENGINE.md). Real WSL/iOS compatibility and installer require native verification.
-
-### Agent-ready workspace synchronization (0.5.0 source)
-Review external file changes from MCP agents or other editors with a side-by-side diff. Exact-version guarded saves reject outdated file writes. See [workspace synchronization](docs/WORKSPACE-SYNC.md).
+Created by **Qoyum** with development assistance from ChatGPT and collaborators. XDev depends on separate upstream tools; third-party licenses and notices are documented in [resources/third-party.md](resources/third-party.md). This project is independent of Apple and Microsoft.

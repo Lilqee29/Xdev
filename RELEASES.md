@@ -1,4 +1,10 @@
-# XDev — 0.1.0-alpha.1
+# XDev release history
+
+## Current preview: 0.8.5
+
+[GitHub Releases](https://github.com/Lilqee29/Xdev/releases) · [Release notes](docs/RELEASE-0.8.5.md) · [Verified installer build](https://github.com/Lilqee29/Xdev/actions/runs/51282761410) · [Screenshots](docs/SCREENSHOTS.md). Windows CI succeeded; physical-device regression is pending. The entries below are historical development notes, not current installer status.
+
+## 0.1.0-alpha.1
 
 Developer preview, not production-ready or a finished IDE.
 

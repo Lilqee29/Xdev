@@ -1,0 +1,26 @@
+name: PR policy
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  checklist:
+    name: PR checklist
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require PR sections
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          python - <<'PY'
+          import os, re, sys
+          body = os.environ.get("PR_BODY", "")
+          sections = ("Summary", "Changes", "Verification", "Risks and limitations", "Checklist")
+          missing = [s for s in sections if not re.search(r"^##\s+" + re.escape(s) + r"\s*$", body, re.M | re.I)]
+          if missing:
+              print("Missing PR sections: " + ", ".join(missing))
+              sys.exit(1)
+          print("PR includes all required sections. Maintainer review is still required.")
+          PY
