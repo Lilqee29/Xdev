@@ -1,0 +1,77 @@
+name: Prepare 1.0 RC1 release draft
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Windows preview workflow run ID
+        required: true
+        type: string
+      source_sha:
+        description: Exact tested RC1 commit SHA
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: xdev-rc1-release-draft
+  cancel-in-progress: false
+jobs:
+  draft:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ inputs.run_id }}
+      SOURCE_SHA: ${{ inputs.source_sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate source and artifact
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          gh run view "$RUN_ID" --json conclusion,headSha,workflowName | jq -e --arg sha "$SOURCE_SHA" '.conclusion == "success" and .headSha == $sha and .workflowName == "Windows preview"'
+          for path in package.json src-tauri/tauri.conf.json; do
+            gh api "repos/$GH_REPO/contents/$path?ref=$SOURCE_SHA" --jq .content | base64 -d | jq -e '.version == "1.0.0-rc.1"'
+          done
+          # Refuse to package a run made before exact-head checkout was added.
+          gh api "repos/$GH_REPO/contents/.github/workflows/windows-preview.yml?ref=$SOURCE_SHA" --jq .content | base64 -d | grep -F 'github.event.pull_request.head.sha || github.sha'
+          gh run download "$RUN_ID" --name xdev-windows-x64-installer --dir .tmp/rc1
+          mapfile -t assets < <(find .tmp/rc1 -type f -name '*.exe')
+          test "${#assets[@]}" -eq 1
+          cp "${assets[0]}" .tmp/rc1/XDev-1.0.0-rc.1-windows-x64-setup.exe
+          cd .tmp/rc1
+          sha256sum XDev-1.0.0-rc.1-windows-x64-setup.exe > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - name: Create draft prerelease
+        run: |
+          set -euo pipefail
+          if gh release view v1.0.0-rc.1 >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 0
+          fi
+          refs="$(gh api "repos/$GH_REPO/git/matching-refs/tags/v1.0.0-rc.1" --jq '[.[] | select(.ref == "refs/tags/v1.0.0-rc.1")] | length')"
+          test "$refs" = 0
+          gh api "repos/$GH_REPO/contents/docs/RELEASE-1.0.0-rc.1.md?ref=$SOURCE_SHA" --jq .content | base64 -d > .tmp/rc1/source-notes.md
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          repo, sha = os.environ["GH_REPO"], os.environ["SOURCE_SHA"]
+          root = f"https://github.com/{repo}/blob/{sha}/"
+          notes = Path(".tmp/rc1/source-notes.md").read_text()
+          for f in ["RC1-QA.md", "RELEASE-READINESS.md", "DEPLOYMENT-FAQ.md"]:
+              notes = notes.replace(f"({f})", f"({root}docs/{f})")
+          notes = notes.replace("(../resources/windows-setup.md)", f"({root}resources/windows-setup.md)")
+          notes = notes.replace("RC1 requires a fresh successful Windows build, followed by installation and device regression tests.", "RC1 Windows CI passed. Installation and device regression tests remain separate acceptance checks.")
+          notes += f"\n\nExact source: `{sha}` · [Windows CI](https://github.com/{repo}/actions/runs/{os.environ['RUN_ID']}). Verify the attached EXE with SHA256SUMS.txt.\n"
+          Path(".tmp/rc1/notes.md").write_text(notes)
+          PY
+          gh release create v1.0.0-rc.1 \
+            .tmp/rc1/XDev-1.0.0-rc.1-windows-x64-setup.exe .tmp/rc1/SHA256SUMS.txt \
+            --target "$SOURCE_SHA" --draft --prerelease --latest=false \
+            --title "XDev 1.0 RC1" --notes-file .tmp/rc1/notes.md

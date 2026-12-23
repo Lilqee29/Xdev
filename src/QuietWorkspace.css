@@ -1,0 +1,49 @@
+/* Quiet graphite palette: tonal surfaces, a single restrained blue, semantic status colors. */
+.app-shell {
+ --bg:#101113;--rail:#101113;--side:#191b1e;--panel:#151619;--card:#202226;
+ --line:#2c2e33;--line-light:#44474e;--text:#f0f0f2;--muted:#b0b1b8;--dim:#989aa4;
+ --accent:#8eb9fa;--accent-text:#101c2d;--selected:#2b3443;--hover:#27292e;--input:#151619;
+ --green:#8bc9a6;--red:#ef9c9f;--amber:#e3be80;
+}
+.app-shell[data-accent=blue]{--accent:#78aafd;--selected:#2a384e}
+.app-shell[data-accent=violet]{--accent:#c0a9ef;--selected:#393249}
+.app-shell .rail-button.active{background:var(--selected);box-shadow:none}
+.app-shell .rail-button:nth-child(5),.app-shell .rail-button:nth-child(8){margin-top:0}
+.app-shell .rail-group{gap:7px}
+.app-shell .rail-bottom{display:none}
+.app-shell .command-trigger{background:var(--side);border-color:var(--line)}
+.app-shell .workspace-view-controls .icon-btn[aria-pressed=true]{background:var(--hover)}
+.app-shell .folder-button,.app-shell .navigator-switch,.app-shell .editor-tabs,.app-shell .editor-file-tab.active,.app-shell .output,.app-shell .output-head,.app-shell .settings-card,.app-shell .info-card,.app-shell .scan-card,.app-shell .connection-card{background:var(--side);border-color:var(--line)}
+.app-shell .editor-file-tab.active{background:var(--hover)}
+.app-shell .home-launch{background:#1b1d21;border-color:var(--line)}
+.app-shell .home-action{background:#232529;border-color:var(--line)}
+.app-shell .home-action.primary-home{background:var(--accent);border-color:transparent}
+.app-shell .home-section{background:var(--side);border-color:var(--line)}
+.app-shell .home-header>img{background:#282a2e;border-color:var(--line)}
+.app-shell .empty-editor{background:var(--panel)}
+.app-shell .hero-symbol{background:var(--card);border-color:var(--line)}
+.app-shell .settings-nav button.current{background:var(--hover)}
+.app-shell .settings-nav button{font-weight:500;min-height:38px}
+.app-shell .settings-page-host.info-page{max-width:1180px}
+.app-shell .settings-header .badge{display:none}
+.settings-main h3{margin:24px 0 12px;color:var(--text);font-size:14px;font-weight:600}
+.settings-group>p{color:var(--muted);font-size:13px;line-height:1.55;margin-bottom:20px}
+.shortcut-search{width:100%;padding:12px;background:var(--input);border:1px solid var(--line);border-radius:8px;color:var(--text);margin-bottom:13px}
+.shortcut-list select{min-width:145px}
+.settings-main .settings-field input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px;flex-shrink:0}
+.editor-actions{position:relative;flex:none}
+.editor-actions summary{display:flex;align-items:center;justify-content:center;width:34px;height:34px;cursor:pointer;border-radius:7px;color:var(--muted);list-style:none}
+.editor-actions summary::-webkit-details-marker{display:none}
+.editor-actions summary:hover,.editor-actions[open] summary{background:var(--hover);color:var(--text)}
+.editor-actions-list{position:absolute;z-index:20;right:0;top:40px;width:210px;padding:8px;background:var(--card);border:1px solid var(--line-light);border-radius:10px;box-shadow:0 12px 30px #0008;display:flex;flex-direction:column;gap:3px}
+.app-shell .workspace-toolbar .editor-actions-list .button.ghost{width:100%;justify-content:flex-start;gap:10px;padding:8px 10px}
+.app-shell .workspace-toolbar .editor-actions-list .button.ghost span{position:static;width:auto;height:auto;clip-path:none;overflow:visible}
+.app-shell[data-full-toolbar=true] .editor-actions summary{display:none}
+.app-shell[data-full-toolbar=true] .editor-actions-list{position:static;width:auto;padding:0;border:0;background:transparent;box-shadow:none;flex-direction:row}
+.app-shell[data-full-toolbar=true] .workspace-toolbar .editor-actions-list .button.ghost{width:auto;padding:7px}
+.app-shell[data-full-toolbar=true] .workspace-toolbar .editor-actions-list .button.ghost span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+.app-shell[data-status-bar=false] .footer:not([data-running=true]){display:none}
+@media(max-width:1000px){.app-shell[data-full-toolbar=true] .editor-actions-list{gap:0}.app-shell[data-full-toolbar=true] .workspace-toolbar .editor-actions-list .button.ghost{min-width:25px;padding:4px}}
+.app-shell[data-accent=graphite]{--accent:#d4d5da;--accent-text:#191b20;--selected:#35373d}
+.app-shell[data-accent=teal]{--accent:#91d2c8;--accent-text:#122724;--selected:#263c3a}
+.registration-heading,.registration-actions,.faq-command,.faq-source{display:flex;align-items:center;gap:12px}.registration-heading>svg,.faq-source>svg{flex-shrink:0;color:var(--accent)}.registration-heading h3{margin:0 0 4px}.registration-heading p{margin:0}.registration-actions{flex-wrap:wrap;margin:15px 0}.registration-result{border:1px solid var(--line);border-radius:8px;padding:12px;margin:12px 0}.registration-result p{margin:8px 0 0}.registration-counts{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0}.registration-counts span{color:var(--muted);font-size:12px}.registration-counts b{color:var(--text);font-size:17px;margin-right:3px}.deployment-help .faq-search{max-width:100%;margin:16px 0 10px}.faq-filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}.faq-filters button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}.faq-list{padding:0!important;overflow:hidden}.faq-item+.faq-item{border-top:1px solid var(--line)}.faq-question{width:100%;display:flex;justify-content:space-between;align-items:center;gap:18px;text-align:left;background:none;border:0;padding:16px 20px;cursor:pointer;color:var(--text)}.faq-question:hover{background:var(--hover)}.faq-question small{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}.faq-question strong{font-size:14px;font-weight:600}.faq-question svg{flex-shrink:0;transition:transform .15s}.faq-open{transform:rotate(90deg)}.faq-answer{padding:0 20px 20px;line-height:1.55}.faq-answer ol{padding-left:22px}.faq-answer li{margin:8px 0}.faq-command{justify-content:space-between;padding:8px 12px;border:1px solid var(--line);border-radius:8px;margin:12px 0}.faq-source{font-size:12px;color:var(--muted);margin:14px 0}.faq-list>p{padding:16px}.output-help{white-space:nowrap;flex-shrink:0}

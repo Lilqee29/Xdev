@@ -1,6 +1,15 @@
 # XDev release history
 
-## Current preview: 0.8.5
+## Release channels
+
+| Version | Status | Notes |
+| --- | --- | --- |
+| 1.0.0-rc.1 | Release candidate — Windows CI and physical wireless launch verified | [RC1 notes](docs/RELEASE-1.0.0-rc.1.md) |
+| 0.9.0 | CI-verified testing candidate | [Candidate release notes](docs/RELEASE-0.9.0.md) · [Installer build](https://github.com/Lilqee29/Xdev/actions/runs/51400146841) |
+| 0.8.5 | Published pre-release | [Release](https://github.com/Lilqee29/Xdev/releases/tag/v0.8.5) |
+| 1.0 | Preparation | [Acceptance and publication checklist](docs/RELEASE-READINESS.md) |
+
+## Published preview: 0.8.5
 
 [GitHub Releases](https://github.com/Lilqee29/Xdev/releases) · [Release notes](docs/RELEASE-0.8.5.md) · [Verified installer build](https://github.com/Lilqee29/Xdev/actions/runs/51282761410) · [Screenshots](docs/SCREENSHOTS.md). Windows CI succeeded; physical-device regression is pending. The entries below are historical development notes, not current installer status.
 
@@ -115,3 +124,6 @@ Standalone signed IPA packaging, reconnect last verified iPhone, native service 
 
 ## 0.8.5 development preview
 On-demand wireless device screenshot and memory-only terminal continuity across workspace navigation. [Candidate notes](docs/XDEV-085.md).
+
+## 0.9.0 — Interface redesign candidate
+Original graphite desktop workspace, Home, command center, Files/Changes review, searchable settings and configurable appearance. See [0.9.0 notes](docs/XDEV-090.md). This is separate from the published 0.8.5 developer preview; no stable 1.0 claim.

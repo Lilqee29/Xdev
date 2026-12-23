@@ -1,6 +1,15 @@
 import {chromium as pw} from 'playwright-core';
 import chromium from '@sparticuz/chromium';
 import assert from 'node:assert/strict';
+// The quiet workspace keeps advanced actions and secondary destinations behind More.
+async function revealControl(page,name,navigation){
+ const control=page.getByRole('button',{name,exact:true});
+ if(!await control.isVisible()){
+  const trigger=navigation?page.getByRole('button',{name:'More navigation'}):page.locator('summary[aria-label="More editor actions"]');
+  await trigger.click();
+ }
+ return control;
+}
 const browser=await pw.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
 const page=await browser.newPage({viewport:{width:1440,height:900}});
 const errors=[];page.on('pageerror',e=>errors.push(String(e)));page.on('dialog',d=>d.accept());
@@ -24,7 +33,7 @@ try{
  await page.getByRole('button',{name:'Extensions',exact:true}).click();
  await page.getByRole('heading',{name:'Discover extensions'}).waitFor();
  assert.equal(await page.getByRole('button',{name:'Search Open VSX'}).isDisabled(),true);
- await page.getByRole('button',{name:'MCP',exact:true}).click();
+ await (await revealControl(page,'MCP',true)).click();
  await page.getByRole('heading',{name:'Connect your AI tools'}).waitFor();
  await page.getByRole('button',{name:'Copy setup prompt'}).waitFor();
  assert.deepEqual(errors,[]);

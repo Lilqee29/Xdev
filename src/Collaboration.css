@@ -1,0 +1,14 @@
+.team-settings .settings-card,.source-control .settings-card{margin-bottom:16px;padding:18px}
+.team-settings .settings-card h3,.source-control .settings-card h3{margin:0 0 10px}
+.team-form,.team-actions,.team-select{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.team-form input{flex:1;min-width:120px;background:var(--input);color:var(--text);border:1px solid var(--line-light);border-radius:8px;padding:10px 12px}
+.team-form select{background:var(--input);color:var(--text);border:1px solid var(--line-light);border-radius:7px;padding:8px}
+.team-row{display:flex;gap:12px;align-items:center;border-top:1px solid var(--line);padding:10px 2px;min-width:0}
+.team-row span{flex:1;min-width:0;overflow-wrap:anywhere}
+.team-row small,.team-row code{color:var(--muted)}
+.team-heading,.source-heading,.source-summary{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.source-summary{justify-content:flex-start}.source-summary h3{margin:0}.source-summary p{margin:0;overflow-wrap:anywhere}
+.source-control h3{font-size:15px}.source-control .page-note{margin-top:12px}
+.git-file-review{flex:1;min-width:0;text-align:left;overflow-wrap:anywhere;color:var(--text);background:transparent;border:0;padding:4px;cursor:pointer}
+.git-file-review:hover{color:var(--accent);text-decoration:underline}
+.git-diff pre{background:var(--panel);border:1px solid var(--line);border-radius:8px;max-height:360px;overflow:auto;white-space:pre-wrap;padding:12px;color:var(--text);font-family:Consolas,monospace;font-size:12px}

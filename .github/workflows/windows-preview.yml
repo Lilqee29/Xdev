@@ -1,12 +1,12 @@
 name: Windows preview
-# Revision 9: verify desktop workspace synchronization.
+# Revision 10: package and verify exact candidate source.
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/windows-preview.yml']
+    paths: ['.github/workflows/windows-preview.yml', 'LICENSE', 'scripts/copy-notices.mjs']
   pull_request:
     branches: [main]
-    paths: ['src/**', 'src-tauri/**', 'tests/**', 'package.json', 'package-lock.json', '.github/workflows/windows-preview.yml']
+    paths: ['src/**', 'src-tauri/**', 'tests/**', 'package.json', 'package-lock.json', 'LICENSE', 'scripts/copy-notices.mjs', '.github/workflows/windows-preview.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,6 +16,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Record packaged source
+        run: git rev-parse HEAD
       - uses: actions/setup-node@v4
         with:
           node-version: '24'

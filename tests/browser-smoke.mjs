@@ -1,6 +1,15 @@
 import { chromium as pw } from 'playwright-core';
 import chromium from '@sparticuz/chromium';
 import assert from 'node:assert/strict';
+// The quiet workspace keeps advanced actions and secondary destinations behind More.
+async function revealControl(page,name,navigation){
+ const control=page.getByRole('button',{name,exact:true});
+ if(!await control.isVisible()){
+  const trigger=navigation?page.getByRole('button',{name:'More navigation'}):page.locator('summary[aria-label="More editor actions"]');
+  await trigger.click();
+ }
+ return control;
+}
 const browser=await pw.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
 const page=await browser.newPage({viewport:{width:1440,height:900}});
 const errors=[];const outside=[];
@@ -15,7 +24,7 @@ try {
  await page.getByText('ContentView.swift',{exact:true}).first().waitFor();
  assert.ok(await page.getByRole('button',{name:'Run project'}).isDisabled());
  await page.screenshot({path:'.tmp/editor.jpg',type:'jpeg',quality:75});
- await page.getByRole('button',{name:'Quick open',exact:true}).click();
+ await (await revealControl(page,'Quick open',false)).click();
  await page.getByRole('textbox',{name:'Search project files'}).fill('README');
  await page.getByRole('textbox',{name:'Search project files'}).press('Enter');
  await page.locator('.editor-tab').getByText('README.md',{exact:true}).waitFor();
@@ -27,7 +36,7 @@ try {
  await page.getByRole('button',{name:'Enable Swift essentials'}).click();
  await page.getByRole('button',{name:'Disable Column ruler'}).waitFor();
  await page.screenshot({path:'.tmp/extensions-011.jpg',type:'jpeg',quality:75});
- await page.getByRole('button',{name:'Profile',exact:true}).click();
+ await (await revealControl(page,'Profile',true)).click();
  await page.getByLabel('Display name',{exact:true}).fill('Local Dev');
  await page.getByRole('button',{name:'Save name'}).click();
  await page.getByLabel('Font size').selectOption('18');
@@ -37,7 +46,7 @@ try {
  await page.locator('.page-scroll').evaluate(el=>el.scrollTop=0);
  await page.screenshot({path:'.tmp/profile-011.jpg',type:'jpeg',quality:75});
  await page.reload({waitUntil:'networkidle'});
- await page.getByRole('button',{name:'Profile',exact:true}).click();
+ await (await revealControl(page,'Profile',true)).click();
  assert.equal(await page.getByLabel('Display name',{exact:true}).inputValue(),'Local Dev');
  assert.equal(await page.getByLabel('Font size').inputValue(),'18');
  assert.equal(await page.getByLabel('Editor theme').inputValue(),'vs');
@@ -58,20 +67,20 @@ try {
  await page.keyboard.press('Control+Space');
  await page.locator('.suggest-widget.visible').getByText('swfunc',{exact:true}).first().waitFor({timeout:10000});
  await page.keyboard.press('Escape');
- await page.getByRole('button',{name:'Profile',exact:true}).click();
+ await (await revealControl(page,'Profile',true)).click();
  page.once('dialog', d=>d.accept());
  await page.getByRole('button',{name:'Reset local preferences'}).click();
  assert.equal(await page.getByLabel('Display name',{exact:true}).inputValue(),'');
  assert.equal(await page.getByLabel('Font size').inputValue(),'14');
  await page.getByRole('button',{name:'Extensions',exact:true}).click();
  await page.getByRole('button',{name:'Enable Column ruler'}).waitFor();
- await page.getByRole('button',{name:'Setup',exact:true}).click();
+ await (await revealControl(page,'Setup',true)).click();
  await page.getByText('Set up XDev',{exact:true}).waitFor();
  assert.ok(await page.getByRole('button',{name:'Check setup'}).isDisabled());
  await page.screenshot({path:'.tmp/setup.jpg',type:'jpeg',quality:75});
- await page.getByRole('button',{name:'Releases',exact:true}).click();
+ await (await revealControl(page,'Releases',true)).click();
  await page.getByText("What's new",{exact:true}).waitFor();
- await page.getByRole('button',{name:'Progress',exact:true}).click();
+ await (await revealControl(page,'Progress',true)).click();
  await page.getByText('Build journal',{exact:true}).waitFor();
  assert.deepEqual(errors,[]); assert.deepEqual(outside,[]);
  console.log('PASS: quick open, file refresh, extension toggles, preferences persist after reload, editor theme/minimap/snippet completion, reset, setup, releases, progress, no JS page errors or external requests');

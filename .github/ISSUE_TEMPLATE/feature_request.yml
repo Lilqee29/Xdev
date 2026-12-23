@@ -1,0 +1,22 @@
+name: Feature request
+description: Propose a focused improvement to XDev.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed improvement
+      description: Explain the desired workflow and what success would look like.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Alternatives and compatibility
+      description: Optional — existing tools, affected operating systems or limitations.

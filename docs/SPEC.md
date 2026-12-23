@@ -100,3 +100,24 @@ Skip 0.7.0. Preserve 0.6.1's project/editor/MCP functionality. See [owner-confir
 - [x] On-demand wireless screenshot with explicit consent and bounded binary IPC.
 - [x] Keep terminal views and scrollback across page navigation, memory only.
 - [ ] Windows CI and owner hardware validation of screenshot and terminal continuity.
+
+## 0.9.0 — Original refined workspace (owner approved)
+- [x] Record owner-confirmed 0.8.5 wireless screenshot pass.
+- [x] Home, command center, Files/Changes local diff, searchable settings, appearance settings and explicit panel controls.
+- [x] Refine snapshot inspector while preserving consent, local clearing and managed deployment.
+- [ ] Windows installer and real-device regression; live screen streaming/control remain future work.
+
+## 0.9.0 — Collaboration foundation (owner requested)
+- [x] Local team records, member role labels and GitHub repository associations.
+- [x] Root-scoped Git status, diff, per-file staging, commit, origin and explicit non-force branch publish in source; mocked renderer workflow.
+- [ ] Windows native compilation, Git credential helper and disposable GitHub repository acceptance (no actual remote publish in this development environment).
+- [ ] Real shared teams, invitations/permissions, branch/PR workflow and sync.
+
+## 0.9.0 reliability milestone — owner approved
+- [x] Record owner-confirmed HTTP 409 registration recovery and successful wireless installation/launch after USB registration; original reason the list became empty remains unknown.
+- [x] Record owner-confirmed Wayfarer multi-screen SwiftUI app deployment and launch; individual QA cases still pending.
+- [x] Settings → Help & FAQ, searchable symptom/recovery guidance and links to documentation.
+- [x] Implement privacy-preserving, user-triggered developer-team registration check; no automatic registration, pairing reset, certificate/profile deletion, or unapproved account changes.
+- [ ] Validate an actual WidgetKit extension and Home Screen gallery visibility on hardware (Wayfarer has in-app cards only).
+- [x] Owner approved continuation.
+- [ ] Windows native compilation and owner acceptance of the in-app check and wireless regression. See [deployment FAQ and incident](DEPLOYMENT-FAQ.md).

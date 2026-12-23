@@ -1,6 +1,15 @@
 import { chromium as pw } from 'playwright-core';
 import chromium from '@sparticuz/chromium';
 import assert from 'node:assert/strict';
+// The quiet workspace keeps advanced actions and secondary destinations behind More.
+async function revealControl(page,name,navigation){
+ const control=page.getByRole('button',{name,exact:true});
+ if(!await control.isVisible()){
+  const trigger=navigation?page.getByRole('button',{name:'More navigation'}):page.locator('summary[aria-label="More editor actions"]');
+  await trigger.click();
+ }
+ return control;
+}
 const browser=await pw.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
 const url='http://127.0.0.1:4173/';
 const errors=[];const outside=[];
@@ -8,7 +17,7 @@ const observe=page=>{page.on('pageerror',e=>errors.push(String(e)));page.on('req
 try {
  const demo=await browser.newPage({viewport:{width:1440,height:900}});observe(demo);
  await demo.goto(url,{waitUntil:'networkidle'});
- await demo.getByRole('button',{name:'Setup',exact:true}).click();
+ await (await revealControl(demo,'Setup',true)).click();
  await demo.getByRole('heading',{name:'Set up XDev'}).waitFor();
  assert.ok(await demo.getByRole('button',{name:'Check setup',exact:true}).isDisabled());
  await demo.getByRole('button',{name:'Continue'}).click();
@@ -76,7 +85,7 @@ try {
   await page.getByText('Your iOS workspace',{exact:true}).waitFor();
   await page.reload({waitUntil:'networkidle'});
   await page.getByText('Your iOS workspace',{exact:true}).waitFor();
-  await page.getByRole('button',{name:'Updates',exact:true}).click();
+  await (await revealControl(page,'Updates',true)).click();
   await page.getByRole('button',{name:'Check for updates'}).click();
   await page.getByText('Mock update found',{exact:true}).waitFor();
   await page.close();

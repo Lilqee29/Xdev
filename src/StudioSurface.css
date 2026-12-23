@@ -1,0 +1,107 @@
+/* Studio: a quiet, inset work surface. XDev's own visual language. */
+.app-shell {
+  --bg:#0b0d12;--rail:#0b0d12;--side:#15181f;--panel:#111319;--card:#1b1e26;
+  --line:#292d37;--line-light:#3b424f;--text:#f0f2f6;--muted:#a8afbd;--dim:#8b93a3;
+  --accent:#b4d2ff;--accent-text:#101c2c;--selected:#252f40;--hover:#212630;--input:#11141a;
+  font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  letter-spacing:-.08px;
+}
+.app-shell .titlebar{background:var(--bg);border:0;height:62px;flex-basis:62px;padding:0 20px;gap:14px}
+.app-shell .brandmark{width:28px;height:28px}
+.app-shell .wordmark{font-size:17px;font-weight:650;letter-spacing:-.7px}
+.app-shell .version-badge{font-size:11px;color:var(--dim)}
+.app-shell .command-trigger{width:min(270px,25vw);background:#14171d;border-color:#262a33;border-radius:9px;height:32px}
+.app-shell .workspace-view-controls{border:0;gap:4px;padding-left:0}
+.app-shell .workspace-view-controls .icon-btn[aria-pressed=true]{color:var(--text);background:var(--hover)}
+.app-shell .main-shell{padding:0 12px 0 0;gap:0;align-items:stretch}
+.app-shell .rail{width:76px;flex-basis:76px;background:transparent;border:0;padding:8px 8px 5px}
+.app-shell[data-nav-labels=false] .rail{width:58px;flex-basis:58px;padding:8px 9px}
+.app-shell .rail-group{gap:5px}
+.app-shell .rail-button{border-radius:11px;min-height:48px;color:var(--muted)}
+.app-shell[data-nav-labels=false] .rail-button{min-height:41px}
+.app-shell .rail-button.active{background:#242b38;color:var(--accent);box-shadow:inset 0 0 0 1px #343e4f}
+.app-shell .rail-button.active::before{display:none}
+.app-shell .rail-button:nth-child(5),.app-shell .rail-button:nth-child(8){margin-top:13px}
+.app-shell .rail-bottom{color:var(--dim);font-size:9px}
+.app-shell .explorer{border:1px solid var(--line);border-right:0;border-radius:13px 0 0 13px;background:var(--side);padding:4px 0}
+.app-shell .explorer .panel-title{padding-inline:13px;border-bottom:0;font-size:13px;font-weight:650}
+.app-shell .folder-button{background:#20242e;border-color:#353b48;border-radius:8px;margin:6px 12px}
+.app-shell .project-create-button{margin-inline:12px}
+.app-shell .navigator-switch{margin:11px 12px 2px;background:#11141a;border-color:#252a34}
+.app-shell .searchbox{border-radius:7px;margin:9px 12px}
+.app-shell .tree-row{min-height:31px}
+.app-shell .tree-file-wrap.selected,.app-shell .tree-folder-selected{background:var(--selected)}
+.app-shell .tree-root{font-weight:600}
+.app-shell .content{border:1px solid var(--line);border-radius:13px;background:var(--panel);box-shadow:0 8px 32px #0003}
+.app-shell .explorer+.resize-vertical+.content{border-radius:0 13px 13px 0}
+.app-shell .resize-vertical{background:transparent;width:5px}
+.app-shell .resize-horizontal{background:transparent;height:5px}
+.app-shell .resize-vertical:hover,.app-shell .resize-horizontal:hover,.app-shell .resize-vertical:focus-visible,.app-shell .resize-horizontal:focus-visible{background:var(--accent)}
+.app-shell .toolbar{min-height:54px;height:54px;background:var(--side);padding:8px 15px;gap:5px}
+.app-shell .section-toolbar{background:var(--panel);border-bottom-color:#232730}
+.app-shell .section-toolbar .breadcrumb{font-size:13px;font-weight:600;color:var(--text)}
+.app-shell .workspace-toolbar .button{border-radius:7px}
+.app-shell .workspace-toolbar .button.ghost{min-width:31px;padding:7px}
+.app-shell .workspace-toolbar .button.ghost span,.app-shell .workspace-toolbar .stop-btn span{display:block;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.app-shell .workspace-toolbar .button[aria-label="Build only"] span{position:static;width:auto;height:auto;clip-path:none;overflow:visible}
+.app-shell .workspace-toolbar .stop-btn{border-radius:7px}
+.app-shell .run-btn{padding:8px 17px;font-weight:650}
+.app-shell .connection-picker{border-radius:8px;background:var(--input);border-color:var(--line)}
+.app-shell .editor-tabs{gap:5px;height:43px;padding:5px 8px;background:#15181f}
+.app-shell .editor-file-tab{border:0;border-radius:7px;padding-right:4px}
+.app-shell .editor-file-tab.active{background:#262b35;box-shadow:none;color:var(--text)}
+.app-shell .editor-file-tab.active>button[role=tab]{color:var(--text)}
+.app-shell .empty-editor{background:radial-gradient(ellipse at 50% 35%,#1a202b 0, var(--panel) 58%)}
+.app-shell .hero-symbol{width:84px;height:84px;background:#222733;border:1px solid #3b4352;border-radius:23px;box-shadow:0 12px 30px #0004}
+.app-shell .empty-editor h1{font-size:36px;font-weight:570;letter-spacing:-1.4px}
+.app-shell .device-panel{background:var(--side);border-color:var(--line)}
+.app-shell .device-center{border:0;background:transparent;box-shadow:none;margin:0;padding:25px 10px}
+.app-shell .phone{background:#2b303b;border:1px solid #5b6270;box-shadow:0 16px 36px #0007;padding:5px}
+.app-shell .phone-screen{background:#101218}
+.app-shell .device-preview-actions .button{border-radius:8px}
+.app-shell .output,.app-shell .output-head{background:#15181f}
+.app-shell .output-head{height:39px;gap:13px}
+.app-shell .output-tab{font-size:10px;font-weight:600;letter-spacing:.25px}
+.app-shell .footer{height:32px;flex-basis:32px;border:0;background:var(--bg);padding-inline:20px}
+.app-shell .info-page{max-width:1180px;padding:48px clamp(26px,5vw,74px) 65px}
+.app-shell .info-page h1{font-weight:570;letter-spacing:-1.35px}
+.app-shell .settings-page-host.info-page{max-width:1220px;padding:38px clamp(24px,4vw,60px) 64px}
+.app-shell .settings-layout{gap:31px;grid-template-columns:220px minmax(0,1fr)}
+.app-shell .settings-nav{padding:0 16px 0 0;border-right:1px solid var(--line)}
+.app-shell .settings-nav button{min-height:41px;border-radius:8px}
+.app-shell .settings-nav button.current{background:#272c36;color:var(--text)}
+.app-shell .settings-card,.app-shell .info-card,.app-shell .scan-card,.app-shell .connection-card{border-radius:13px;background:#1a1e26;border-color:#2d333e}
+.app-shell .settings-field{min-height:66px}
+.app-shell .settings-search{border-radius:9px}
+.app-shell .command-center{box-shadow:0 24px 80px #0009;border-color:#3a424e}
+.home-page{max-width:1020px;margin:auto}
+.home-launch{display:grid;grid-template-columns:1.04fr 1fr;gap:38px;align-items:center;margin-bottom:44px;padding:40px 36px;background:linear-gradient(120deg,#1d2430,#171b23 65%);border:1px solid #323a47;border-radius:18px}
+.home-header{flex-direction:column;align-items:flex-start;gap:22px;margin:0}
+.home-header>img{width:59px;height:59px;padding:10px;border-radius:16px;background:#282f3d;border:1px solid #404957;box-shadow:0 6px 18px #0003}
+.app-shell .home-header h1{font-size:38px;line-height:1.1;max-width:330px;font-weight:560;letter-spacing:-1.65px;margin-bottom:12px}
+.home-header p{font-size:14px;line-height:1.5;color:var(--muted)}
+.home-actions-grid{grid-template-columns:1fr;gap:8px;margin:0}
+.home-action{background:#202631;min-height:64px;border:1px solid #333b48;padding:13px 15px;border-radius:10px}
+.home-action.primary-home{background:var(--accent);color:var(--accent-text);border-color:transparent}
+.home-action.primary-home>svg,.home-action.primary-home small{color:var(--accent-text)}
+.home-action.primary-home:hover{background:var(--accent);filter:brightness(1.07)}
+.home-action strong,.home-link strong{font-size:13px;font-weight:600}
+.home-action small,.home-link small{font-size:12px}
+.home-detail-grid{gap:28px;margin-bottom:32px}
+.home-page h2{font-size:16px;letter-spacing:-.3px;margin-bottom:13px}
+.home-section{background:#171a22;border-color:#2b303a;border-radius:12px;padding:4px 14px}
+.home-link{padding:16px 4px}
+@media(max-width:1100px){
+  .app-shell .workspace-toolbar .button[aria-label="Build only"] span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  .app-shell .settings-layout{grid-template-columns:180px minmax(0,1fr);gap:20px}
+  .app-shell .titlebar{gap:8px;padding-inline:12px}
+  .home-launch{padding:28px;gap:22px}
+}
+@media(max-width:850px){
+  .app-shell .titlebar{height:53px;flex-basis:53px}
+  .app-shell .settings-layout{grid-template-columns:1fr}
+  .app-shell .settings-nav{padding:0 0 8px;border:0}
+  .home-launch{grid-template-columns:1fr;padding:25px;gap:24px}
+  .app-shell .home-header h1{max-width:none;font-size:32px}
+  .app-shell .main-shell{padding-right:7px}
+}

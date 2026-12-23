@@ -91,6 +91,10 @@ pub fn signed_ipa_command(project: &Path) -> Result<Command, String> {
     project_with_args(project, &["dev","build","--sign","--ipa"])
 }
 
+pub(crate) fn registration_command(project: &Path) -> Result<Command,String> {
+    project_with_args(project, &["ds", "devices"])
+}
+
 fn project_with_args(project: &Path, args: &[&str]) -> Result<Command, String> {
     if cfg!(windows) {
         let target = wsl_target(project.to_str().ok_or("Unsupported project path.")?)?;

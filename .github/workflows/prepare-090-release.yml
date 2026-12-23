@@ -1,0 +1,64 @@
+name: Prepare 0.9.0 release draft
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: xdev-090-release-draft
+  cancel-in-progress: false
+jobs:
+  draft:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the exact successful installer candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run view 51372717730 --json conclusion,headSha --jq '(.conclusion == "success" and .headSha == "74961d2b3cdad890253998b35a2dacd745079ac2")' | grep -Fx true
+          gh run download 51372717730 --name xdev-windows-x64-installer --dir .tmp/release-090
+          mapfile -t assets < <(find .tmp/release-090 -type f -name '*.exe')
+          test "${#assets[@]}" -eq 1
+          cp "${assets[0]}" .tmp/release-090/XDev-0.9.0-windows-x64-setup.exe
+          cd .tmp/release-090
+          sha256sum XDev-0.9.0-windows-x64-setup.exe > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - name: Prepare release notes and save draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Never overwrite an existing version or release; a maintainer must review.
+          if gh release view v0.9.0 >/dev/null 2>&1; then
+            echo "v0.9.0 already exists; refusing to overwrite it."
+            exit 0
+          fi
+          # Successful request with zero matching refs means no tag exists.
+          refs="$(gh api repos/Lilqee29/Xdev/git/matching-refs/tags/v0.9.0 --jq '[.[] | select(.ref == "refs/tags/v0.9.0")] | length')"
+          test "$refs" = 0
+          python - <<'PY'
+          from pathlib import Path
+          s = Path("docs/RELEASE-0.9.0.md").read_text()
+          s = s.replace("A future GitHub Release will attach the exact successful installer with an EXE SHA-256 file. This document is release-page copy, not a claim that the v0.9.0 tag or release has been published.", "Download the attached installer and verify it against the attached EXE SHA-256 file.")
+          root = "https://github.com/Lilqee29/Xdev/blob/main/"
+          for relative, absolute in {
+              "../resources/windows-setup.md": root + "resources/windows-setup.md",
+              "DEPLOYMENT-FAQ.md": root + "docs/DEPLOYMENT-FAQ.md",
+              "SCREENSHOTS.md": root + "docs/SCREENSHOTS.md",
+              "RELEASE-READINESS.md": root + "docs/RELEASE-READINESS.md",
+              "screenshots/090-quiet-editor.jpg": "https://raw.githubusercontent.com/Lilqee29/Xdev/74961d2b3cdad890253998b35a2dacd745079ac2/docs/screenshots/090-quiet-editor.jpg",
+          }.items():
+              s = s.replace("(" + relative + ")", "(" + absolute + ")")
+          Path(".tmp/release-090/notes.md").write_text(s)
+          PY
+          gh release create v0.9.0 \
+            .tmp/release-090/XDev-0.9.0-windows-x64-setup.exe .tmp/release-090/SHA256SUMS.txt \
+            --target 74961d2b3cdad890253998b35a2dacd745079ac2 \
+            --draft --prerelease --latest=false --title "XDev 0.9.0 — Refined workspace & deployment reliability" \
+            --notes-file .tmp/release-090/notes.md

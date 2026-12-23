@@ -3,7 +3,7 @@ use std::{fs, io::{Read, Seek, SeekFrom, Write}, path::{Path, PathBuf}};
 const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_ENTRIES: usize = 10_000;
 
-fn safe_component(name: &str) -> bool {
+pub(crate) fn safe_component(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     let device=lower.split('.').next().unwrap_or_default();
     if matches!(device,"con"|"prn"|"aux"|"nul"|"com1"|"com2"|"com3"|"com4"|"com5"|"com6"|"com7"|"com8"|"com9"|"lpt1"|"lpt2"|"lpt3"|"lpt4"|"lpt5"|"lpt6"|"lpt7"|"lpt8"|"lpt9"){return false;}
@@ -15,7 +15,7 @@ fn safe_component(name: &str) -> bool {
         && !lower.contains("token") && !lower.contains("keychain")
 }
 
-fn editable(name: &str) -> bool {
+pub(crate) fn editable(name: &str) -> bool {
     safe_component(name) && (matches!(name, "Package.resolved" | "Dockerfile" | "Makefile" | "CMakeLists.txt") || Path::new(name).extension()
         .and_then(|e| e.to_str()).is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(),
             "swift" | "md" | "txt" | "yml" | "yaml" | "plist" | "strings" | "entitlements" | "storyboard" | "xib" | "json" | "js" | "jsx" | "ts" | "tsx" | "html" | "css" | "rs" | "toml" | "py" | "sh" | "ps1" | "c" | "h" | "cpp" | "hpp" | "cs" | "java" | "go" | "sql" | "xml" | "kt" | "vue" | "scss" | "bat" | "rb" | "php")))

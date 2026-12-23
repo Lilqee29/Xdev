@@ -16,6 +16,9 @@ mod device_preview;
 mod windows_tools;
 mod user_terminal;
 mod recent_projects;
+mod source_control;
+mod deployment_diagnostics;
+mod registration;
 
 use serde::Serialize;
 use std::{path::PathBuf, process::{Child, Command}, sync::{Arc, Mutex, mpsc}, thread, time::{Duration, Instant}};
@@ -31,11 +34,13 @@ struct Session {
     job: Option<Job>,
     preflight: Option<Preflight>,
     capturing: bool,
+    git_active: bool,
+    registration_active: bool,
     dirty: bool,
     allow_exit: bool,
 }
 struct Preflight{started:Instant,cancelled:bool}
-impl Session{fn active(&self)->bool{self.job.is_some()||self.preflight.is_some()||self.capturing}}
+impl Session{fn active(&self)->bool{self.job.is_some()||self.preflight.is_some()||self.capturing||self.git_active||self.registration_active}}
 enum JobStage {
     Build, Package, UsbRun,
     WifiBuild(wireless::Target),
@@ -67,12 +72,14 @@ struct Job {
     last_log: Option<String>,
     artifact: Option<String>,
     install_confirmed: bool,
+    observed_phase: deployment_diagnostics::Phase,
+    observed_failure: Option<deployment_diagnostics::Failure>,
 }
 impl Job {
     fn start(command: Command, stage: JobStage) -> std::io::Result<Self> {
         let (child, output) = wireless::spawn_logged(command)?;
         Ok(Self { child, cancelled: false, stage, output, started: Instant::now(),
-            last_log: None, artifact: None, install_confirmed: false })
+            last_log: None, artifact: None, install_confirmed: false, observed_phase: Default::default(), observed_failure: None })
     }
     fn timeout(&self) -> Duration {
         Duration::from_secs(match &self.stage {
@@ -262,6 +269,9 @@ fn safe_progress(line: &str) -> Option<String> {
     if line.contains("LockdownClient.Error.muxError") || line.contains("opTimeout") {
         return Some("Device service timed out or disconnected. Check the selected connection in Settings.".into());
     }
+    if line.to_ascii_lowercase().starts_with("error:") {
+        return Some(deployment_diagnostics::classify(line).unwrap_or(deployment_diagnostics::Failure::Other).message().into());
+    }
     if line.contains("error:") {
         let message = if line.contains("cannot find") && line.contains("in scope") { "Compiler error: name or type not found in scope." }
             else if line.contains("cannot convert") { "Compiler error: incompatible types." }
@@ -275,6 +285,8 @@ fn safe_progress(line: &str) -> Option<String> {
 }
 
 fn observe_output(app: &AppHandle, job: &mut Job, line: &str) {
+    job.observed_phase.observe(line);
+    job.observed_failure = deployment_diagnostics::remember(job.observed_failure, deployment_diagnostics::classify(line));
     if matches!(&job.stage, JobStage::Package|JobStage::WifiBuild(_)) {
         if let Some(name) = wireless::artifact_name(line) { job.artifact = Some(name); }
     }
@@ -328,7 +340,16 @@ fn deployment_monitor(app: AppHandle, shared: SharedState) {
                         "Application installed, but automatic launch failed. Open the installed app on the iPhone."
                     } else if matches!(&job.stage, JobStage::WifiInstall{..}) {
                         "Signed IPA remains in the project xtool directory, but wireless installation failed. Reconnect in Settings and retry; XDev does not automatically retry an installation."
-                    } else { "Development command failed. Inspect in-app progress, connection and setup. Private raw output is withheld." };
+                    } else if matches!(&job.stage, JobStage::Package|JobStage::WifiBuild(_)) {
+                        "Signed IPA command failed before installation. Review the safe error category above; existing wireless pairing was not changed."
+                    } else { "Development command failed. Review the safe diagnostic summary. Private raw output is withheld." };
+                    if matches!(&job.stage, JobStage::Package|JobStage::WifiBuild(_)|JobStage::Build) {
+                        let status = exit.code().map(|code| format!("exit code {code}")).unwrap_or_else(|| "no exit code".into());
+                        emit_log(&app, &format!("Development command stopped {} ({status}).", job.observed_phase.description()));
+                        if let Some(failure) = job.observed_failure { emit_log(&app, failure.message()); }
+                        else { emit_log(&app, "No recognized error category was observed. Try Build-only, then Package signed IPA, to isolate compilation from signing."); }
+                        emit_log(&app, "No iPhone installation was attempted by this command.");
+                    }
                     command_failed(&app, message);
                     return;
                 }
@@ -569,7 +590,7 @@ pub fn start() {
                 .build()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![choose_project, create_project, open_recent, close_project, set_workspace_dirty, confirm_exit, recent_projects::recent_projects, recent_projects::forget_recent, recent_projects::clear_recents, create_file, create_folder, delete_file, refresh_folders, refresh_files, read_file, save_file, run, run_wireless, build_project, build_signed_ipa, deployment_progress, stop, setup_check, marketplace::marketplace_search, marketplace::marketplace_details, marketplace::marketplace_download, device_lab::device_report, device_lab::device_switch, device_lab::device_share, device_preview::capture_device_screen, wireless::wireless_status, wireless::wireless_discover, wireless::wireless_pair, wireless::wireless_connect, wireless::wireless_reconnect, wireless::wireless_disconnect, windows_tools::install_device_tools, windows_tools::device_tools_status, user_terminal::terminal_new, user_terminal::terminal_list, user_terminal::terminal_read, user_terminal::terminal_write, user_terminal::terminal_resize, user_terminal::terminal_close, syntax_check::check_swift, language_server::lsp_start, language_server::lsp_send, language_server::lsp_poll, language_server::lsp_stop, scratch_run::run_swift_scratch, project_search::search_project, upstream::check_xtool_updates, setup_download::stage_xtool, setup_download::activate_xtool, setup_download::open_setup_page, setup_download::choose_xcode_archive, setup_download::open_xtool_setup, formatter::format_swift])
+        .invoke_handler(tauri::generate_handler![registration::check_registration, source_control::git_status, source_control::git_action, source_control::git_diff, choose_project, create_project, open_recent, close_project, set_workspace_dirty, confirm_exit, recent_projects::recent_projects, recent_projects::forget_recent, recent_projects::clear_recents, create_file, create_folder, delete_file, refresh_folders, refresh_files, read_file, save_file, run, run_wireless, build_project, build_signed_ipa, deployment_progress, stop, setup_check, marketplace::marketplace_search, marketplace::marketplace_details, marketplace::marketplace_download, device_lab::device_report, device_lab::device_switch, device_lab::device_share, device_preview::capture_device_screen, wireless::wireless_status, wireless::wireless_discover, wireless::wireless_pair, wireless::wireless_connect, wireless::wireless_reconnect, wireless::wireless_disconnect, windows_tools::install_device_tools, windows_tools::device_tools_status, user_terminal::terminal_new, user_terminal::terminal_list, user_terminal::terminal_read, user_terminal::terminal_write, user_terminal::terminal_resize, user_terminal::terminal_close, syntax_check::check_swift, language_server::lsp_start, language_server::lsp_send, language_server::lsp_poll, language_server::lsp_stop, scratch_run::run_swift_scratch, project_search::search_project, upstream::check_xtool_updates, setup_download::stage_xtool, setup_download::activate_xtool, setup_download::open_setup_page, setup_download::choose_xcode_archive, setup_download::open_xtool_setup, formatter::format_swift])
         .on_window_event(|window, event| {
             if window.label()=="main" {
                 if let WindowEvent::CloseRequested{api,..}=event {

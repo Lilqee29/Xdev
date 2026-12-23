@@ -120,3 +120,24 @@ Owner proved the Windows classic wireless pairing/tunnel/installation after a na
 - 0.8.4 (ChatGPT): standalone signed IPA, last verified connection reconnect, native preflight reservation/cancellation, stage progress and timeout recovery. UI/UX handoff prepared; see docs/XDEV-084.md and docs/UI-UX-HANDOFF.md.
 - 0.8.5 (ChatGPT): bounded, approved wireless DVT screenshot in device panel; memory-only terminal continuity across application pages. 0.8.4 Windows CI passed. See docs/XDEV-085.md.
 - GitHub organization (ChatGPT): current README, six browser-demo screenshots, contribution/security guidelines, PR template and policy check, first preview release notes and guarded publication workflow.
+
+## 23 December 2026 — 0.9.0 interface redesign
+Author: ChatGPT. Owner verified 0.8.5 wireless screenshot capture. Applied the supplied PDF's general desktop split-view navigation and review principles; kept XDev's own visual identity and native backend. Added Home, command center, searchable settings, appearance options, local diff and improved snapshot controls. See [0.9.0 notes](XDEV-090.md). Windows/hardware regression remains a separate release gate.
+
+- 0.9.0 Studio refinement (ChatGPT): second design review, inset workspace, simplified editor chrome, redesigned home and searchable settings styling, optional navigation labels; see docs/XDEV-090.md.
+
+- 0.9.0 Quiet Settings Studio (ChatGPT): neutral-first palette, configurable chrome, editor controls and remappable command shortcuts. See docs/XDEV-090.md.
+
+- 0.9.0 collaboration foundation (ChatGPT): local Teams & GitHub settings and root-scoped source control; 44 unit tests, browser mock and local CLI passed. Native Windows acceptance pending. See docs/XDEV-090.md.
+
+- 0.9.0 diagnostic patch (ChatGPT): owner-confirmed post-compilation Run failure even with verified Wi-Fi connection. Compared 0.8.5 and 0.9.0 signing/monitor code; identical before this patch. Added stage tracking, fixed uppercase `Error:` handling and classified known upstream errors without forwarding sensitive strings. Root cause and hardware recovery remain unverified; see TEST.md.
+- 0.9.0 follow-up (ChatGPT): owner reproduced Apple profile creation HTTP 409 at provisioning 66% directly through xtool. Added specific no-eligible-devices diagnostic and documented distinct developer-team registration vs wireless pairing; no signing recovery has been verified yet.
+- 0.9.0 hardware milestone (ChatGPT): owner confirmed device list initially empty, successful registration via device-targeted USB Run (USB install then stalled), ENABLED developer device, and successful Wi-Fi installation/launch afterward. Owner also confirmed Wayfarer was installed and worked on the phone. No Home Screen widget was shipped. Documented confirmed cause, recovery, unknown trigger and planned searchable Settings FAQ/preflight/WidgetKit validation in DEPLOYMENT-FAQ.md. Owner requested documentation only; no further implementation, tests, builds, merge or release.
+
+- 0.9.0 reliability implementation (ChatGPT): owner approved continuation. Added explicit read-only developer-team check using the existing project-selected xtool launcher, bounded output and counts-only IPC; searchable FAQ, context-specific Troubleshoot action and mock screenshots. Initial Windows basename test caught case collision, fixed through module rename. TypeScript, all 47 JS tests, production build and mocked browser test passed. Native Windows and real-device regression pending; no automatic registration, credential or pairing changes, and no WidgetKit claim.
+
+- 0.9.0 release organization (ChatGPT): Windows run 51372717730 finished successfully; installer artifact 17679662439 exists. Rebuilt README, updated screenshot gallery, created architecture diagrams, documentation index, credits, release draft, acceptance matrix and GitHub issue forms. Stable 1.0 remains gated on owner acceptance and a version-matched installer.
+
+- 0.9.0 candidate release QA (ChatGPT): owner reported tests good. Verified all 162 tracked code/test files against commit 9402affa; local 69 tests, Windows 48 Rust tests, 19 browser smoke suites, compilation and packaging passed. No source or test changes. See RC1-QA.md for exact installer and limitations.
+
+- 1.0 RC1 public early access (ChatGPT): owner confirmed Stillfresh build, signing, install, launch and screenshot on a real iPhone following a SwiftUI Section fix. Widget gallery failed; backend sync and third-party libraries are not validated. MIT selected by maintainer. Added real-device screenshots, public troubleshooting, release notes and roadmap; no feature changes.

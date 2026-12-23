@@ -1,6 +1,15 @@
 import { chromium as pw } from 'playwright-core';
 import chromium from '@sparticuz/chromium';
 import assert from 'node:assert/strict';
+// The quiet workspace keeps advanced actions and secondary destinations behind More.
+async function revealControl(page,name,navigation){
+ const control=page.getByRole('button',{name,exact:true});
+ if(!await control.isVisible()){
+  const trigger=navigation?page.getByRole('button',{name:'More navigation'}):page.locator('summary[aria-label="More editor actions"]');
+  await trigger.click();
+ }
+ return control;
+}
 const browser=await pw.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
 const page=await browser.newPage({viewport:{width:1440,height:900}});
 const errors=[];page.on('pageerror',e=>errors.push(String(e)));
@@ -29,7 +38,7 @@ try{
  await page.getByRole('button',{name:'Create file',exact:true}).click();
  await page.locator('.editor-tab').getByText('Test.swift',{exact:true}).waitFor();
  await page.locator(".monaco-editor").waitFor();
- await page.getByRole('button',{name:'Check code',exact:true}).click();
+ await (await revealControl(page,'Check code',false)).click();
  await page.locator('.problem-row.error').getByText('expected expression').waitFor();
  page.once('dialog',d=>d.accept());
  await page.getByRole('button',{name:'Build only',exact:true}).click();
