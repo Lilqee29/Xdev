@@ -35,6 +35,7 @@ import { Marketplace } from './Marketplace';
 import { UserTerminal } from './UserTerminal';
 import { DevicePreview } from './DevicePreview';
 import { SettingsPage } from './SettingsPage';
+import {faqForLog,type FaqId} from './deploymentSupport';
 import { SourceControl } from './SourceControl';
 import { ResizeHandle } from './ResizeHandle';
 import { loadWorkspaceLayout, saveWorkspaceLayout, type ConnectionMode } from './workspaceLayout';
@@ -123,6 +124,8 @@ export default function App() {
   const [saved, setSaved] = useState('');
   const [query, setQuery] = useState('');
   const [logs, setLogs] = useState<Log[]>([]);
+  const [failureHelp,setFailureHelp]=useState<FaqId>('connected');
+  const [helpFocus,setHelpFocus]=useState<FaqId|undefined>();
   const [status, setStatus] = useState('ready');
   const [deploymentProgress,setDeploymentProgress]=useState<DeploymentProgress|null>(null);
   const [busy, setBusy] = useState(false);
@@ -195,7 +198,7 @@ export default function App() {
   const remember=()=>{if(current)buffers.current.set(current,{source,saved});};
   const clearTabs=()=>{setRecentFiles([]);setSelectedFolder('');syncEpoch.current++;setDiskChanges({});setReviewPath('');setLocalReview('');engine.reset();buffers.current.clear();setTabs([]);setSplitPath('');setReferences([]);setScratchResult(null);};
   const setDocument=(path:string,b:Buffer)=>{setRecentFiles(prev=>[path,...prev.filter(p=>p!==path)].slice(0,40));setSelectedFolder(parentOf(path));checkSequence.current++;setChecked(false);setProblemItems([]);setCurrent(path);setSource(b.source);setSaved(b.saved);setLine({line:1,col:1});setTabs(prev=>prev.includes(path)?prev:[...prev,path]);const m=editorRef.current?.getModel();if(m){for(const owner of ['xdev-sourcekit','xdev-swift-parser','xdev-quick-check'])monaco.editor.setModelMarkers(m,owner,[]);}};
-  const appendLog = useCallback((text:string) => setLogs(prev => [...prev.slice(-499), {time:new Date().toLocaleTimeString([], {hour12:false}), text}]), []);
+  const appendLog = useCallback((text:string) => {setLogs(prev => [...prev.slice(-499), {time:new Date().toLocaleTimeString([], {hour12:false}), text}]);const help=faqForLog(text);if(help&&help!=='connected')setFailureHelp(help);}, []);
 
   useEffect(() => {
     if (!isDesktop) return;
@@ -495,7 +498,7 @@ export default function App() {
     }
     if (!window.confirm((packageOnly?'Build, sign and package an IPA without installing it?':buildOnly?'Build without deploying to an iPhone?':layout.connection==='wifi'?'Build, sign and install this app over Wi-Fi?':'Run xtool for this local project over USB?')+' Swift package builds can execute code. Only run projects you trust.')) return;
     if (hasDirtyTabs && !await saveAllForBuild()) return;
-    setPage('workspace'); setLogOpen(true);setOutputTab('logs'); setBusy(true); setNotice(''); setStatus('running');
+    setPage('workspace'); setLogOpen(true);setOutputTab('logs'); setBusy(true); setNotice(''); setFailureHelp('connected');setStatus('running');
     try {
       const result = await invoke<ActionResult>(packageOnly?'build_signed_ipa':buildOnly?'build_project':layout.connection==='wifi'?'run_wireless':'run');
       appendLog(result.message);
@@ -556,7 +559,8 @@ export default function App() {
     editor.onDidChangeCursorPosition(e => setLine({line:e.position.lineNumber,col:e.position.column}));
   };
 
-  const nav = (next:Page) => { setPage(next); setNotice(''); };
+  const nav = (next:Page) => { setHelpFocus(undefined); setPage(next); setNotice(''); };
+  const openHelp=(focus:FaqId='connected')=>{nav('settings');setHelpFocus(focus);};
 
   const commandItems:CommandItem[]=[
       ...Object.entries(labels).map(([key,label])=>({id:key,label:'Open '+label,group:'Pages',keywords:key==='settings'?'appearance device wifi usb terminal editor profile keyboard shortcuts controls':key==='setup'?'installation prerequisites':undefined,run:()=>nav(key as Page)})),
@@ -568,6 +572,7 @@ export default function App() {
       {id:'save',label:'Save file',group:'Editor',shortcut:studio.shortcuts.save,disabled:!dirty||fileBusy||formatting,run:()=>void saveFile()},
       {id:'format',label:'Format document',group:'Editor',shortcut:studio.shortcuts.format,disabled:!current||fileBusy||formatting||!canFormat,run:()=>void formatDocument()},
       {id:'check',label:'Check code',group:'Editor',disabled:!current||fileBusy||checkBusy,run:()=>void checkCode()},
+      {id:'deployment-help',label:'Open Help & FAQ',group:'Pages',keywords:'troubleshooting provisioning 409 registration signing',run:()=>openHelp()},
       {id:'ipa',label:'Package signed IPA',group:'Project',disabled:running||fileBusy||formatting||!project||virtual||!iosProject,run:()=>void runProject(false,true)},
       {id:'toggle-explorer',label:'Toggle explorer',group:'Workspace',shortcut:studio.shortcuts.explorer,run:()=>{nav('workspace');setExplorerOpen(!explorerOpen);}},
       {id:'toggle-output',label:'Toggle output',group:'Workspace',run:()=>{nav('workspace');setLogOpen(!logOpen);}},
@@ -655,7 +660,7 @@ export default function App() {
           </div>
           {logOpen&&<ResizeHandle dimension="outputHeight" value={layout.outputHeight} onChange={value=>setLayout(prev=>({...prev,outputHeight:value}))} label="Resize output panel" controls="xdev-output"/>}
           <section id="xdev-output" aria-label="Build output" className={'output '+(!logOpen?'collapsed':'')} style={logOpen?{height:layout.outputHeight,flexBasis:layout.outputHeight}:undefined}>
-            <div className="output-head"><button aria-label="Problems" className={'output-tab '+(outputTab==='problems'?'chosen':'')} onClick={()=>{setOutputTab('problems');setLogOpen(true);}}><CircleAlert size={15}/> PROBLEMS <span className="count">{problemItems.length}</span></button><button className={'output-tab '+(outputTab==='logs'?'chosen':'')} onClick={()=>{setOutputTab('logs');setLogOpen(true);}} aria-expanded={logOpen}><Terminal size={15}/> OUTPUT <span className="count">{logs.length}</span></button><button className={'output-tab '+(outputTab==='terminal'?'chosen':'')} onClick={()=>{setOutputTab('terminal');setLogOpen(true);}}><Terminal size={15}/> TERMINAL</button>{outputTab==='logs'&&<span className="output-lock" title="System-managed output; no interactive shell input"><LockKeyhole size={13}/> Read-only</span>}{references.length>0&&<button className="output-tab" onClick={()=>{setOutputTab('references');setLogOpen(true);}}>REFERENCES</button>}{(scratchResult||scratchBusy)&&<button className="output-tab" onClick={()=>{setOutputTab('scratch');setLogOpen(true);}}>SCRIPT</button>}<span className="output-status"><span className={'dot '+(status==='failed'?'red':status==='completed'?'green':running?'amber':'')}/>{deploymentProgress?deploymentProgress.cancelling?'Cancelling…':deploymentProgress.stage+' · '+deploymentProgress.elapsedSecs+'s / '+deploymentProgress.timeoutSecs+'s':statusLabel(status)}</span><div className="toolbar-spacer"/>{!deviceOpen&&<button className="icon-btn" title="Show device preview" aria-label="Show device preview" onClick={()=>setDeviceOpen(true)}><Smartphone size={15}/></button>}<button className="text-button muted" onClick={()=>setLogs([])} disabled={logs.length===0}>Clear</button><button className="icon-btn" aria-label={logOpen?'Collapse output':'Expand output'} onClick={()=>setLogOpen(!logOpen)}>{logOpen?<ChevronDown size={15}/>:<ChevronRight size={15}/>}</button></div>
+            <div className="output-head"><button aria-label="Problems" className={'output-tab '+(outputTab==='problems'?'chosen':'')} onClick={()=>{setOutputTab('problems');setLogOpen(true);}}><CircleAlert size={15}/> PROBLEMS <span className="count">{problemItems.length}</span></button><button className={'output-tab '+(outputTab==='logs'?'chosen':'')} onClick={()=>{setOutputTab('logs');setLogOpen(true);}} aria-expanded={logOpen}><Terminal size={15}/> OUTPUT <span className="count">{logs.length}</span></button><button className={'output-tab '+(outputTab==='terminal'?'chosen':'')} onClick={()=>{setOutputTab('terminal');setLogOpen(true);}}><Terminal size={15}/> TERMINAL</button>{outputTab==='logs'&&<span className="output-lock" title="System-managed output; no interactive shell input"><LockKeyhole size={13}/> Read-only</span>}{references.length>0&&<button className="output-tab" onClick={()=>{setOutputTab('references');setLogOpen(true);}}>REFERENCES</button>}{(scratchResult||scratchBusy)&&<button className="output-tab" onClick={()=>{setOutputTab('scratch');setLogOpen(true);}}>SCRIPT</button>}<span className="output-status"><span className={'dot '+(status==='failed'?'red':status==='completed'?'green':running?'amber':'')}/>{deploymentProgress?deploymentProgress.cancelling?'Cancelling…':deploymentProgress.stage+' · '+deploymentProgress.elapsedSecs+'s / '+deploymentProgress.timeoutSecs+'s':statusLabel(status)}</span><div className="toolbar-spacer"/>{status==='failed'&&outputTab==='logs'&&<button className="text-button output-help" onClick={()=>openHelp(failureHelp)}>Troubleshoot</button>}{!deviceOpen&&<button className="icon-btn" title="Show device preview" aria-label="Show device preview" onClick={()=>setDeviceOpen(true)}><Smartphone size={15}/></button>}<button className="text-button muted" onClick={()=>setLogs([])} disabled={logs.length===0}>Clear</button><button className="icon-btn" aria-label={logOpen?'Collapse output':'Expand output'} onClick={()=>setLogOpen(!logOpen)}>{logOpen?<ChevronDown size={15}/>:<ChevronRight size={15}/>}</button></div>
             <UserTerminal demo={demo} visible={page==='workspace'&&logOpen&&outputTab==='terminal'}/>
             {logOpen&&outputTab==='references'&&<div className="problems-list" aria-label="Swift references">{references.length?references.map((r,i)=><button className="problem-row" key={i} onClick={()=>void jumpTo({path:r.path,line:r.range.start.line+1,column:r.range.start.character+1})}><CornerDownRight size={15}/><span>{r.path}</span><small>{r.range.start.line+1}:{r.range.start.character+1}</small></button>):<div className="problem-empty">No project-local references.</div>}</div>}
             {logOpen&&outputTab==='scratch'&&<div className="output-lines" aria-label="Scratch console"><div>{scratchBusy?'Executing trusted Swift script…':scratchResult?.message??'Run a Swift scratch script.'}</div><pre className="scratch-console">{scratchResult?.output??''}</pre></div>}
@@ -664,7 +669,7 @@ export default function App() {
           </section>
         </div>{page!=='workspace'&&<div className="page-scroll" key={page}><article className={'info-page '+(page==='settings'?'settings-page-host':'')}>
           {page==='home'&&<HomePage demo={demo} projectName={project?basename(project.root):null} connection={layout.connection} wirelessReady={wireless.phase==='connected'} status={statusLabel(status)} logs={logs} recents={history.entries} busy={fileBusy||running||formatting} onChoose={()=>void chooseProject()} onNew={()=>setCreateKind('project')} onScratch={()=>setCreateKind('scratch')} onWorkspace={()=>nav('workspace')} onSettings={()=>nav('settings')} onSetup={()=>nav('setup')} onOutput={()=>{nav('workspace');setOutputTab('logs');setLogOpen(true);}} onRecent={id=>void openRecent(id)} onForget={id=>void forgetRecent(id)}/>}
-          {page==='settings'&&<SettingsPage demo={demo} running={running} layout={layout} onLayout={setLayout} layoutStorageError={layoutStorageError} wireless={wireless} onRefresh={refreshWireless} preferences={preferences} onPreferences={updatePreferences} storageError={storageError} onNavigate={nav} onTerminal={()=>{nav('workspace');setOutputTab('terminal');setLogOpen(true);}} appearance={appearance} onAppearance={updateAppearance} studio={studio} onStudio={updateStudio} editorOptions={editorImport.options} onEditorOptions={options=>updateEditorImport({...editorImport,options})} reopen={reopen} onReopen={v=>{setReopen(v);if(!saveReopen(v))setNotice("Could not save startup preference.");}}/>}
+          {page==='settings'&&<SettingsPage projectKey={project&&!virtual&&iosProject?project.root:null} helpFocus={helpFocus} demo={demo} running={running} layout={layout} onLayout={setLayout} layoutStorageError={layoutStorageError} wireless={wireless} onRefresh={refreshWireless} preferences={preferences} onPreferences={updatePreferences} storageError={storageError} onNavigate={nav} onTerminal={()=>{nav('workspace');setOutputTab('terminal');setLogOpen(true);}} appearance={appearance} onAppearance={updateAppearance} studio={studio} onStudio={updateStudio} editorOptions={editorImport.options} onEditorOptions={options=>updateEditorImport({...editorImport,options})} reopen={reopen} onReopen={v=>{setReopen(v);if(!saveReopen(v))setNotice("Could not save startup preference.");}}/>}
           {page==='git'&&<SourceControl key={project?.root??'none'} project={project?.root??null} virtual={virtual} dirty={hasDirtyTabs} running={running} onTerminal={()=>{nav('workspace');setOutputTab('terminal');setLogOpen(true);}}/>}
           {page==='extensions'&&storageError&&<p role="alert" className="page-note">{storageError}</p>}
           {page==='mcp'&&<McpGuide/>}

@@ -102,3 +102,7 @@ The native Git panel uses the installed Git executable for a selected repository
 | Teams settings (mock project) | Source control (mock project) |
 | --- | --- |
 | ![Teams settings](screenshots/090-teams.jpg) | ![Source control](screenshots/090-git.jpg) |
+
+## Deployment reliability — ChatGPT, 23 December 2026
+
+Settings → Devices & deployment now contains an explicit registration check independent of wireless connectivity. Settings → Help & FAQ explains the owner-confirmed provisioning 409 incident, USB recovery, hotspot and signing questions; the Output Troubleshoot action opens relevant guidance. 47 JS tests, frontend build and mocked browser checks passed. Native Windows and physical-device regression remain pending. See [incident and FAQ](DEPLOYMENT-FAQ.md) and [test log](TEST.md).
