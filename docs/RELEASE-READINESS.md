@@ -44,3 +44,7 @@ One active 0.9 PR (#7) and a 1.0 tracking issue (#5). Older merged PRs and exist
 Suggested repository topics: `ios-development`, `swift`, `swiftui`, `windows`, `wsl`, `tauri`, `rust`, `developer-tools`, `xtool`, `mcp`, `monaco-editor`, `ide`.
 
 Version tags use `vMAJOR.MINOR.PATCH`, with pre-release labels on testing builds. Do not fabricate historical tags or move the existing `v0.8.5`.
+
+## 0.9 release draft workflow
+
+After the candidate PR is accepted and merged, run **Actions → Prepare 0.9.0 release draft → Run workflow (main)**. This manual workflow verifies the exact successful CI run, downloads its installer, computes the EXE checksum, and creates a draft pre-release. It never publishes automatically or replaces an existing version. Review the draft, assets and target commit before publication. If the time-limited artifact has expired or the source differs, rebuild and review a new exact candidate rather than substitute an arbitrary binary.

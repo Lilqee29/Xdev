@@ -1,7 +1,7 @@
 blank_issues_enabled: true
 contact_links:
   - name: Setup and deployment help
-    url: https://github.com/Lilqee29/Xdev/blob/feat/xdev-090-refined-workspace/docs/DEPLOYMENT-FAQ.md
+    url: https://github.com/Lilqee29/Xdev/blob/main/docs/DEPLOYMENT-FAQ.md
     about: Find known setup, signing and wireless problems before filing a bug.
   - name: Security guidance
     url: https://github.com/Lilqee29/Xdev/blob/main/SECURITY.md
