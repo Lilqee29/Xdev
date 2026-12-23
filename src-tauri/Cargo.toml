@@ -1,6 +1,6 @@
 [package]
 name = "xdev"
-version = "0.8.5"
+version = "0.9.0"
 description = "Native iOS development workspace for Windows"
 authors = ["XDev"]
 edition = "2021"

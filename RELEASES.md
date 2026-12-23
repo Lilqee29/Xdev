@@ -115,3 +115,6 @@ Standalone signed IPA packaging, reconnect last verified iPhone, native service 
 
 ## 0.8.5 development preview
 On-demand wireless device screenshot and memory-only terminal continuity across workspace navigation. [Candidate notes](docs/XDEV-085.md).
+
+## 0.9.0 — Interface redesign candidate
+Original graphite desktop workspace, Home, command center, Files/Changes review, searchable settings and configurable appearance. See [0.9.0 notes](docs/XDEV-090.md). This is separate from the published 0.8.5 developer preview; no stable 1.0 claim.

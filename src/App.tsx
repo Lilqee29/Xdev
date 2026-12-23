@@ -8,7 +8,7 @@ import {
   Activity, ArrowDownToLine, ArrowRight, Cable, Check, ChevronDown, ChevronRight,
   CircleAlert, CircleHelp, Code2, Folder, FolderOpen,
   GitBranch, History, Layers3, LoaderCircle, LockKeyhole, Menu, Play, Save, Search,
-  Settings2, Smartphone, Square, Terminal, Wifi, X, Puzzle, UserRound, RefreshCw, CloudDownload, WandSparkles, FolderPlus, FilePlus2, ListChecks, Hammer, Columns2, CornerDownRight,
+  Settings2, Smartphone, Square, Terminal, Wifi, X, Puzzle, UserRound, RefreshCw, CloudDownload, WandSparkles, FolderPlus, FilePlus2, ListChecks, Hammer, Columns2, CornerDownRight, PanelLeft, PanelRight, PanelBottom, House,
 } from 'lucide-react';
 
 import { Extensions, useSwiftSnippetProvider } from './ExtensionManager';
@@ -41,7 +41,11 @@ import { useWirelessStatus } from './WirelessConnection';
 import { ProjectMenu, RecentProjects } from './ProjectMenu';
 import {readWorkspaceView,saveWorkspaceView,filterWorkspaceView,forgetWorkspaceView,clearWorkspaceViews,readReopen,saveReopen,recentFirst,type RecentList} from './workspaceSession';
 import './WorkspaceLayout.css';
-type Page = 'settings' | 'mcp' | 'workspace' | 'setup' | 'releases' | 'progress' | 'extensions' | 'profile' | 'updates';
+import {HomePage} from './HomePage';
+import {LocalChangeReview} from './LocalChangeReview';
+import {CommandCenter,type CommandItem} from './CommandCenter';
+import {loadAppearance,saveAppearance,type Appearance} from './appearance';
+type Page = 'home' | 'settings' | 'mcp' | 'workspace' | 'setup' | 'releases' | 'progress' | 'extensions' | 'profile' | 'updates';
 type Project = { root: string; files: string[]; folders?: string[]; historyId?:string };
 type CheckResult = { name: string; ok: boolean; detail: string };
 type ActionResult = { ok: boolean; message: string };
@@ -54,7 +58,7 @@ const exampleFiles: Record<string,string> = {
   'xtool.yml': '# Example configuration — not a buildable project\n',
   'README.md': '# XDev editor demo\n\nOpen a local xtool project in the desktop app to build it.\n',
 };
-const labels: Record<Page, string> = { settings:'Settings', mcp:'MCP', workspace: 'Workspace', setup: 'Setup', releases: 'Releases', progress: 'Progress', extensions:'Extensions', profile:'Profile', updates:'Updates' };
+const labels: Record<Page, string> = { home:'Home', settings:'Settings', mcp:'MCP', workspace: 'Workspace', setup: 'Setup', releases: 'Releases', progress: 'Progress', extensions:'Extensions', profile:'Profile', updates:'Updates' };
 const statusLabel = (status: string) => ({
   ready: 'Ready to build', running: 'Command running', completed: 'Command completed',
   failed: 'Command failed', cancelled: 'Command cancelled',
@@ -67,15 +71,15 @@ const languageOf = (path: string) => {
 };
 const editorTheme: BeforeMount = (m) => {
   m.editor.defineTheme('xdev', {
-    base:'vs-dark', inherit:true, rules:[{token:'comment',foreground:'777f89'},{token:'keyword',foreground:'c9a7ef'},{token:'string',foreground:'a4d5a5'},{token:'number',foreground:'e5bb86'},{token:'type',foreground:'83c5ee'},{token:'delimiter',foreground:'a9b0ba'},{token:'operator',foreground:'b7c8e0'}],
+    base:'vs-dark', inherit:true, rules:[{token:'comment',foreground:'777f89'},{token:'keyword',foreground:'e6a3d8'},{token:'string',foreground:'f0b2a1'},{token:'number',foreground:'e5bb86'},{token:'type',foreground:'8cd4ce'},{token:'delimiter',foreground:'a9b0ba'},{token:'operator',foreground:'b7c8e0'}],
     colors: {
-      'editor.background': '#0d0e10',
+      'editor.background': '#101318',
       'editor.foreground': '#e6e8ed',
       'editorLineNumber.foreground': '#666b75',
       'editorLineNumber.activeForeground': '#c3c9d2',
       'editorCursor.foreground': '#8fc5ff',
       'editor.selectionBackground': '#253c51',
-      'editor.lineHighlightBackground': '#171a1f',
+      'editor.lineHighlightBackground': '#1b2028',
       'editorIndentGuide.background1': '#24262b',
       'editorIndentGuide.activeBackground1': '#466681',
     },
@@ -92,6 +96,11 @@ export default function App() {
   const updateEditorImport=(next:ImportState)=>{setEditorImport(next);if(!saveImportState(next))setNotice('Editor settings could not be persisted.');};
   useImportedSnippets(editorImport);
   const [quickOpen, setQuickOpen] = useState(false);
+  const [commandOpen,setCommandOpen]=useState(false);
+  const [localReview,setLocalReview]=useState('');
+  const [explorerView,setExplorerView]=useState<'files'|'changes'>('files');
+  const [appearance,setAppearance]=useState(loadAppearance);
+  const updateAppearance=(next:Appearance)=>{setAppearance(next);if(!saveAppearance(next))setNotice('Appearance could not be saved.');};
   const [page, setPage] = useState<Page>(()=>{
     if (!isDesktop) return 'workspace';
     try { return window.localStorage.getItem('xdev.onboarding.v1')==='done'?'workspace':'setup'; }
@@ -167,6 +176,8 @@ export default function App() {
   const iosProject=!!project?.files.includes('Package.swift')&&!!project?.files.includes('xtool.yml');
   const engine=useSwiftEngine({current,source,files:project?.files??[],virtual,editorRef,onProblems:setProblemItems});
   const hasDirtyTabs=dirty||tabs.some(p=>p!==current&&buffers.current.get(p)?.source!==buffers.current.get(p)?.saved);
+  const localChanges=tabs.filter(p=>p===current?dirty:buffers.current.get(p)?.source!==buffers.current.get(p)?.saved);
+  const changePaths=[...new Set([...Object.keys(diskChanges),...localChanges])];
   const allowClose=useRef(false);
   useEffect(()=>{
     if(!isDesktop)return;
@@ -177,7 +188,7 @@ export default function App() {
     window.addEventListener('beforeunload',protect);return()=>window.removeEventListener('beforeunload',protect);
   },[hasDirtyTabs,scratch,running]);
   const remember=()=>{if(current)buffers.current.set(current,{source,saved});};
-  const clearTabs=()=>{setRecentFiles([]);setSelectedFolder('');syncEpoch.current++;setDiskChanges({});setReviewPath('');engine.reset();buffers.current.clear();setTabs([]);setSplitPath('');setReferences([]);setScratchResult(null);};
+  const clearTabs=()=>{setRecentFiles([]);setSelectedFolder('');syncEpoch.current++;setDiskChanges({});setReviewPath('');setLocalReview('');engine.reset();buffers.current.clear();setTabs([]);setSplitPath('');setReferences([]);setScratchResult(null);};
   const setDocument=(path:string,b:Buffer)=>{setRecentFiles(prev=>[path,...prev.filter(p=>p!==path)].slice(0,40));setSelectedFolder(parentOf(path));checkSequence.current++;setChecked(false);setProblemItems([]);setCurrent(path);setSource(b.source);setSaved(b.saved);setLine({line:1,col:1});setTabs(prev=>prev.includes(path)?prev:[...prev,path]);const m=editorRef.current?.getModel();if(m){for(const owner of ['xdev-sourcekit','xdev-swift-parser','xdev-quick-check'])monaco.editor.setModelMarkers(m,owner,[]);}};
   const appendLog = useCallback((text:string) => setLogs(prev => [...prev.slice(-499), {time:new Date().toLocaleTimeString([], {hour12:false}), text}]), []);
 
@@ -513,7 +524,8 @@ export default function App() {
 
   useEffect(() => {
     const handler = (e:KeyboardEvent) => {
-      if(createKind||searchOpen||reviewPath||(e.target instanceof Element&&e.target.closest(".user-terminal")))return;
+      if(createKind||searchOpen||reviewPath||localReview||commandOpen||(e.target instanceof Element&&e.target.closest(".user-terminal")))return;
+      if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='p'){e.preventDefault();setQuickOpen(false);setCommandOpen(true);return;}
       if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='o'){e.preventDefault();void chooseProject();return;}
       if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();if(project)setSearchOpen(true);return;}
       if(e.key==='F12'&&engine.status==='ready'){e.preventDefault();void navigateSwift('definition');return;}
@@ -543,36 +555,50 @@ export default function App() {
 
   const nav = (next:Page) => { setPage(next); setNotice(''); };
 
-  return <div className="app-shell">
+  const commandItems:CommandItem[]=[
+      ...Object.entries(labels).map(([key,label])=>({id:key,label:'Open '+label,group:'Pages',keywords:key==='settings'?'appearance device wifi usb terminal editor profile':key==='setup'?'installation prerequisites':undefined,run:()=>nav(key as Page)})),
+      {id:'open-project',label:'Open project folder',group:'Project',shortcut:'Ctrl+O',disabled:fileBusy||running,run:()=>void chooseProject()},
+      {id:'new-project',label:'Create project',group:'Project',shortcut:'Ctrl+Shift+N',disabled:fileBusy||running,run:()=>setCreateKind('project')},
+      {id:'scratch',label:'New scratch file',group:'Project',shortcut:'Ctrl+N',disabled:fileBusy||running,run:()=>setCreateKind('scratch')},
+      {id:'find',label:'Find file',group:'Workspace',shortcut:'Ctrl+P',disabled:!project||fileBusy,run:()=>{nav('workspace');setQuickOpen(true);}},
+      {id:'search',label:'Search project contents',group:'Workspace',shortcut:'Ctrl+Shift+F',disabled:!project||fileBusy,run:()=>{nav('workspace');setSearchOpen(true);}},
+      {id:'changes',label:'Review workspace changes',group:'Workspace',run:()=>{nav('workspace');setExplorerOpen(true);setExplorerView('changes');}},
+      {id:'preview',label:'Show device preview',group:'Workspace',run:()=>{nav('workspace');setDeviceOpen(true);}},
+      {id:'terminal',label:'Open terminal',group:'Workspace',run:()=>{nav('workspace');setOutputTab('terminal');setLogOpen(true);}},
+      ...(project?.files??[]).slice(0,1000).map(path=>({id:'file:'+path,label:path,group:'Files',disabled:fileBusy||running,run:()=>{nav('workspace');void openFile(path);}})),
+    ];
+  return <div className="app-shell" data-density={appearance.density} data-accent={appearance.accent} data-nav-labels={appearance.navigationLabels}>
     <header className="titlebar">
       <div className="brand"><img className="brandmark" src="/xdev-mark.png" alt="" aria-hidden="true"/><div className="wordmark">XDev</div></div>
       <span className="title-separator"/>
       <ProjectMenu demo={demo} disabled={running||fileBusy||formatting} history={history} error={historyError} reopen={reopen} hasProject={!!project} onReopen={v=>{setReopen(v);if(!saveReopen(v))setNotice('Could not save startup preference.');}} onChoose={()=>void chooseProject()} onNew={()=>setCreateKind('project')} onRecent={id=>void openRecent(id)} onForget={id=>void forgetRecent(id)} onClear={()=>void clearRecents()} onCloseProject={()=>void closeWorkspace()}/>
       <div className="top-project"><Folder size={15}/><span>{project ? basename(project.root) : 'No project open'}</span></div>
-      <div className="top-spacer"/>
+      <div className="top-spacer"/><button className="command-trigger" aria-label="Open command center" onClick={()=>setCommandOpen(true)}><Search size={15}/><span>Search commands</span><kbd>Ctrl Shift P</kbd></button><div className="top-spacer"/>
       {demo && <span className="badge amber">Browser demo</span>}
-      <span className="version-badge">Preview 0.8.5</span>
+      <span className="version-badge">Preview 0.9.0</span>{page==='workspace'&&<div className="workspace-view-controls" role="group" aria-label="Workspace panels"><button className="icon-btn" title="Toggle explorer" aria-label="Toggle explorer" aria-pressed={explorerOpen} onClick={()=>setExplorerOpen(!explorerOpen)}><PanelLeft size={17}/></button><button className="icon-btn" title="Toggle output" aria-label="Toggle output" aria-pressed={logOpen} onClick={()=>setLogOpen(!logOpen)}><PanelBottom size={17}/></button><button className="icon-btn" title="Toggle device preview" aria-label="Toggle device preview" aria-pressed={deviceOpen} onClick={()=>setDeviceOpen(!deviceOpen)}><PanelRight size={17}/></button></div>}
       <button className="button ghost title-help" title="Profile and settings" aria-label="Profile and settings" onClick={()=>nav('settings')}><Settings2 size={17}/>{preferences.nickname && <span className="profile-short">{preferences.nickname}</span>}</button>
       <button className="button ghost title-help" aria-label="Setup help" title="Setup help" onClick={()=>nav('setup')}><CircleHelp size={17}/></button>
     </header>
     <div className="main-shell">
       <nav className="rail" aria-label="Main navigation">
         <div className="rail-group">
-          {([['workspace',Layers3],['extensions',Puzzle],['mcp',Code2],['profile',UserRound],['settings',Settings2],['setup',CircleHelp],['updates',CloudDownload],['releases',ArrowDownToLine],['progress',History]] as const).map(([name,Icon])=>
+          {([['home',House],['workspace',Layers3],['extensions',Puzzle],['mcp',Code2],['profile',UserRound],['settings',Settings2],['setup',CircleHelp],['updates',CloudDownload],['releases',ArrowDownToLine],['progress',History]] as const).map(([name,Icon])=>
             <button key={name} title={labels[name]} aria-label={labels[name]} aria-current={page===name?'page':undefined} className={'rail-button '+(page===name?'active':'')} onClick={()=>nav(name)}><Icon size={20} strokeWidth={1.7}/><span>{labels[name]}</span></button>)}
         </div>
         <div className="rail-bottom"><span className="rail-dot"/><span>LOCAL</span></div>
       </nav>
       {page==='workspace' && explorerOpen && <><aside id="xdev-explorer" className="explorer" style={{width:layout.explorerWidth,flexBasis:layout.explorerWidth}}>
-        <div className="panel-title"><span>Explorer</span><div className="panel-actions"><button className="icon-btn" title="New file" aria-label="New file" disabled={!project||fileBusy||running} onClick={()=>setCreateKind('file')}><FilePlus2 size={16}/></button><button className="icon-btn" title="New folder" aria-label="New folder" disabled={!project||fileBusy||running} onClick={()=>setCreateKind('folder')}><FolderPlus size={16}/></button><button className="icon-btn" title="Refresh files" aria-label="Refresh files" disabled={!project||fileBusy} onClick={()=>void refreshFiles()}><RefreshCw size={15}/></button><button className="icon-btn" title="Hide explorer" aria-label="Hide explorer" onClick={()=>setExplorerOpen(false)}><X size={15}/></button></div></div>
+        <div className="panel-title"><span>Navigator</span><div className="panel-actions"><button className="icon-btn" title="New file" aria-label="New file" disabled={!project||fileBusy||running} onClick={()=>setCreateKind('file')}><FilePlus2 size={16}/></button><button className="icon-btn" title="New folder" aria-label="New folder" disabled={!project||fileBusy||running} onClick={()=>setCreateKind('folder')}><FolderPlus size={16}/></button><button className="icon-btn" title="Refresh files" aria-label="Refresh files" disabled={!project||fileBusy} onClick={()=>void refreshFiles()}><RefreshCw size={15}/></button><button className="icon-btn" title="Hide explorer" aria-label="Hide explorer" onClick={()=>setExplorerOpen(false)}><X size={15}/></button></div></div>
         <button className="button folder-button" disabled={fileBusy || running} onClick={()=>void chooseProject()}><FolderOpen size={16}/> {demo?'Open demo files':'Open folder'}</button>
         <button className="button ghost project-create-button" disabled={fileBusy||running} onClick={()=>setCreateKind('project')}><FolderPlus size={16}/> New project</button><button className="button ghost project-create-button" disabled={fileBusy||running} onClick={()=>setCreateKind('scratch')}><Code2 size={16}/> Scratch file</button>
-        <label className="searchbox"><Search size={14}/><input aria-label="Filter project files" placeholder="Filter files" value={query} onChange={e=>setQuery(e.target.value)}/></label>
+        <div className="navigator-switch" role="group" aria-label="Navigator view"><button aria-pressed={explorerView==='files'} onClick={()=>setExplorerView('files')}><Folder size={14}/> Files</button><button aria-pressed={explorerView==='changes'} onClick={()=>setExplorerView('changes')}><GitBranch size={14}/> Changes{changePaths.length>0&&<span className="count">{changePaths.length}</span>}</button></div>
+        {explorerView==='files'?<><label className="searchbox"><Search size={14}/><input aria-label="Filter project files" placeholder="Filter files" value={query} onChange={e=>setQuery(e.target.value)}/></label>
         <div className="project-tree">
           <button className="tree-row tree-root" onClick={()=>setSelectedFolder('')} title="Select project root"><ChevronDown size={14}/><Folder size={15}/><strong>{project?basename(project.root):'Project'}</strong></button>
           {project ? <FileTree key={project.root} files={project.files} folders={project.folders??[]} query={query} current={current} selectedFolder={selectedFolder} dirty={dirty} disabled={fileBusy||running} onOpen={p=>void openFile(p)} onFolder={setSelectedFolder} onDelete={p=>void deleteProjectFile(p)}/>:
               <div className="tree-empty">Open an iOS project or any supported source folder to browse and edit its files.</div>}
         </div>
+        </>:<div className="project-tree changes-list"><div className="changes-heading"><strong>Workspace changes</strong><small>Unsaved editor changes and external file updates. Not Git history.</small></div>{changePaths.length?changePaths.map(path=><button key={path} className="change-row" disabled={fileBusy} onClick={()=>diskChanges[path]?void reviewChange(path):setLocalReview(path)}><FileIcon path={path} size={16}/><span><strong>{basename(path)}</strong><small>{path}</small></span><i className={diskChanges[path]?'external-mark':'dirty-dot'}>{diskChanges[path]?'!':''}</i></button>):<div className="tree-empty"><Check size={18}/> No pending changes.</div>}</div>}
         <div className="swift-engine"><div className="engine-label"><span className={'dot '+(engine.status==='ready'?'green':engine.status==='error'?'red':engine.status==='connecting'?'amber':'')}/><span>Swift intelligence</span></div><button className="button ghost" title={engine.message} disabled={!project||virtual||engine.status==='connecting'} onClick={()=>void engine.toggle()}>{engine.status==='ready'?'Disconnect SourceKit':engine.status==='connecting'?'Connecting…':'Connect SourceKit'}</button>{engine.status==='ready'&&<div className="engine-actions"><button className="button ghost" disabled={!current.endsWith('.swift')} onClick={()=>void navigateSwift('definition')}>Definition</button><button className="button ghost" disabled={!current.endsWith('.swift')} onClick={()=>void navigateSwift('references')}>References</button></div>}{engine.status==='error'&&<small>{engine.message}</small>}</div><div className="explorer-foot"><Code2 size={15}/> Swift Package workspace</div>
       </aside><ResizeHandle dimension="explorerWidth" value={layout.explorerWidth} onChange={value=>setLayout(prev=>({...prev,explorerWidth:value}))} label="Resize explorer" controls="xdev-explorer"/></>}
       <main className="content">
@@ -602,7 +628,7 @@ export default function App() {
                 {virtual&&<div className="demo-strip">{scratch?'Scratch workspace · in-memory files only.':'Browser demo · file changes are temporary; native build actions are disabled.'}</div>}
                 <div className="editor-split-area"><div className="editor-wrap"><Editor language={languageOf(current)} value={source} onValidate={()=>{const m=editorRef.current?.getModel();if(m)setProblemItems(readProblems(m));}} onChange={value=>{setSource(value??'');setChecked(false);checkSequence.current++;const m=editorRef.current?.getModel();if(m){monaco.editor.setModelMarkers(m,'xdev-swift-parser',[]);monaco.editor.setModelMarkers(m,'xdev-quick-check',[]);monaco.editor.setModelMarkers(m,'xdev-sourcekit',[]);setProblemItems(readProblems(m));}}} beforeMount={editorTheme} onMount={mount} theme={preferences.theme} options={{automaticLayout:true, fontSize:preferences.fontSize, fontFamily:'Cascadia Code, Consolas, monospace', fontLigatures:true, minimap:{enabled:preferences.minimap}, scrollbar:{verticalScrollbarSize:9,horizontalScrollbarSize:9}, smoothScrolling:true, padding:{top:16,bottom:16}, scrollBeyondLastLine:false, renderLineHighlight:'gutter', readOnly:fileBusy, tabSize:editorImport.options.tabSize,insertSpaces:editorImport.options.insertSpaces,detectIndentation:false,lineNumbers:editorImport.options.lineNumbers,autoClosingBrackets:editorImport.options.autoClosingBrackets, wordWrap:preferences.wordWrap?'on':'off',...extensionEditorOptions(preferences.enabledExtensions)}} loading={<div className="editor-loading"><LoaderCircle className="spin"/>Loading editor…</div>}/></div>{splitPath&&<aside className="split-reference"><div className="split-head"><span>Reference · {basename(splitPath)}</span><button className="icon-btn" aria-label="Collapse split" onClick={()=>setSplitPath('')}><X size={15}/></button></div><div className="split-code"><Editor language={languageOf(splitPath)} value={splitPath===current?source:buffers.current.get(splitPath)?.source??''} theme={preferences.theme} options={{readOnly:true,domReadOnly:true,automaticLayout:true,minimap:{enabled:false},fontSize:preferences.fontSize,scrollBeyondLastLine:false,wordWrap:'on'}}/></div></aside>}</div>
               </>:<div className="empty-editor">
-                <div className="hero-symbol"><Code2 size={40} strokeWidth={1.4}/></div><h1>Your iOS workspace</h1><p>Start a new SwiftUI app, open an existing project, or try a quick code experiment.</p>
+                <div className="hero-symbol"><img src="/xdev-mark.png" alt="" /></div><h1>Your iOS workspace</h1><p>Start a new SwiftUI app, open an existing project, or try a quick code experiment.</p>
                 <button className="button primary" disabled={fileBusy || running} onClick={()=>void chooseProject()}><FolderOpen size={17}/>{demo?'Try editor demo':'Open project folder'}<ArrowRight size={16}/></button>
                 {!demo&&history.entries.length>0&&<div className="welcome-recent"><h3>Recent projects</h3><RecentProjects entries={history.entries} disabled={running||fileBusy} onRecent={id=>void openRecent(id)} onForget={id=>void forgetRecent(id)}/></div>}<div className="welcome-create"><button className="button" disabled={fileBusy||running} onClick={()=>setCreateKind('project')}><FolderPlus size={17}/> Create project</button><button className="button" disabled={fileBusy||running} onClick={()=>setCreateKind('scratch')}><Code2 size={17}/> New scratch file</button></div><div className="welcome-actions"><button className="text-button" onClick={()=>nav('setup')}><Settings2 size={15}/> Check setup <ChevronRight size={14}/></button><button className="text-button" onClick={()=>nav('updates')}><CloudDownload size={15}/> xtool updates <ChevronRight size={14}/></button></div>
               </div>}
@@ -610,7 +636,7 @@ export default function App() {
             {deviceOpen&&<><ResizeHandle dimension="deviceWidth" value={layout.deviceWidth} onChange={value=>setLayout(prev=>({...prev,deviceWidth:value}))} label="Resize device panel" controls="xdev-device-panel"/><aside id="xdev-device-panel" className="device-panel" style={{flexBasis:layout.deviceWidth}}>
               <div className="panel-title"><span>Device preview</span><button className="icon-btn" aria-label="Hide device preview" onClick={()=>setDeviceOpen(false)}><X size={15}/></button></div>
               {page==='workspace'&&<DevicePreview demo={demo} connected={wireless.phase==='connected'&&layout.connection==='wifi'} running={running}/>}
-              <div className="transport"><div className="transport-item"><Cable size={17}/><div><strong>USB</strong><small>Owner's xtool CLI test passed</small></div><Check size={16} className="green"/></div><div className="transport-item"><Wifi size={17}/><div><strong>Wi-Fi</strong><small>{wireless.phase==='connected'?'Developer services verified':wireless.phase==='connecting'?'Verifying device…':wireless.phase==='failed'?'Connection needs attention':'Connect in Settings'}</small></div><span className={'badge '+(wireless.phase==='connected'?'green':'grey')}>{wireless.phase==='connected'?'Connected':wireless.phase==='connecting'?'Connecting':wireless.phase==='failed'?'Failed':'Inactive'}</span></div></div>
+              <div className="transport"><div className="transport-item">{layout.connection==='wifi'?<Wifi size={17}/>:<Cable size={17}/>}<div><strong>{layout.connection==='wifi'?'Wi-Fi destination':'USB destination'}</strong><small>{layout.connection==='usb'?'Inspect USB in Settings':wireless.phase==='connected'?'Developer services verified':wireless.phase==='connecting'?'Verifying device…':wireless.phase==='failed'?'Connection needs attention':'Connect in Settings'}</small></div></div></div>
               <button className="button ghost setup-link" onClick={()=>nav('settings')}>Device settings<ArrowRight size={15}/></button>
             </aside></>}
           </div>
@@ -624,18 +650,21 @@ export default function App() {
             {logOpen&&outputTab==='logs'&&<div className="output-lines" ref={logRef} role="log" aria-live="polite">{logs.length===0?<div className="log-empty"><span className="log-prompt">›</span> Open a project to begin. Build events appear here.</div>:logs.map((entry,i)=><div className="log-row" key={i}><time>{entry.time}</time><span>{entry.text}</span></div>)}</div>}
           </section>
         </div>{page!=='workspace'&&<div className="page-scroll" key={page}><article className={'info-page '+(page==='settings'?'settings-page-host':'')}>
-          {page==='settings'&&<SettingsPage demo={demo} running={running} layout={layout} onLayout={setLayout} layoutStorageError={layoutStorageError} wireless={wireless} onRefresh={refreshWireless} preferences={preferences} onPreferences={updatePreferences} storageError={storageError} onNavigate={nav}/>}
+          {page==='home'&&<HomePage demo={demo} projectName={project?basename(project.root):null} connection={layout.connection} wirelessReady={wireless.phase==='connected'} status={statusLabel(status)} logs={logs} recents={history.entries} busy={fileBusy||running||formatting} onChoose={()=>void chooseProject()} onNew={()=>setCreateKind('project')} onScratch={()=>setCreateKind('scratch')} onWorkspace={()=>nav('workspace')} onSettings={()=>nav('settings')} onSetup={()=>nav('setup')} onOutput={()=>{nav('workspace');setOutputTab('logs');setLogOpen(true);}} onRecent={id=>void openRecent(id)} onForget={id=>void forgetRecent(id)}/>}
+          {page==='settings'&&<SettingsPage demo={demo} running={running} layout={layout} onLayout={setLayout} layoutStorageError={layoutStorageError} wireless={wireless} onRefresh={refreshWireless} preferences={preferences} onPreferences={updatePreferences} storageError={storageError} onNavigate={nav} appearance={appearance} onAppearance={updateAppearance}/>}
           {page==='extensions'&&storageError&&<p role="alert" className="page-note">{storageError}</p>}
           {page==='mcp'&&<McpGuide/>}
           {page==='extensions'&&<><Marketplace demo={demo} state={editorImport} onChange={updateEditorImport}/><Extensions enabled={preferences.enabledExtensions} onChange={ids=>updatePreferences({...preferences,enabledExtensions:ids})}/><EditorMigration state={editorImport} preferences={preferences} onChange={updateEditorImport} onPreferences={updatePreferences}/></>}
           {page==='profile'&&<Profile preferences={preferences} onChange={updatePreferences} storageError={storageError}/>}
           {page==='updates'&&<ToolUpdates/>}
           {page==='setup'&&<SetupWizard checks={checks} checking={checking} demo={demo} onScan={()=>void scanSetup()} onFinish={finishSetup} onUpdates={()=>nav('updates')} onConnections={()=>nav('settings')}/>}
-          {page==='releases'&&<><div className="page-kicker"><ArrowDownToLine size={16}/> RELEASES</div><h1>What's new</h1><p className="page-intro">Local build notes for the XDev development preview.</p><div className="info-card release-card"><div className="release-heading"><div><span className="badge grey">Development preview</span><h2>v0.8.5</h2><p>Device screenshots and terminal continuity</p></div><div className="release-date">23 DEC 2026</div></div><h3>Included in this source build</h3><ul><li>On-demand wireless iPhone screenshot and terminal scrollback across workspace navigation.</li><li>Standalone signed IPA packaging, reconnect last verified iPhone, stage timers and safer cancellation.</li><li>File menu, recent projects, restore tabs and last file, optional startup reopening, unsaved close warning.</li><li>Verified xtool activation in WSL, official SDK download and signing prompts, and general source-folder editing.</li><li>Live wireless status across pages; Run waits for connection verification instead of repeatedly opening Settings.</li><li>User-operated PowerShell and WSL terminal sessions with a sidebar, while managed output remains protected.</li><li>Install buttons inspect compatible Open VSX snippet packages before confirmation.</li><li>Central device, workspace, profile, editor and integration settings.</li><li>Managed wireless pairing, discovery, tunnel connection and a Wi-Fi run path using a signed IPA.</li><li>Adjustable explorer, device and output panel sizes; persistent layout and connection selection.</li><li>Protected system output with build and deployment status.</li><li>USB ownership controls, local device checks, connection monitoring and redacted reports.</li><li>File explorer, Open VSX marketplace, MCP setup guide and earlier editor features.</li></ul><h3>Manually validated by the owner</h3><p>On December 22, wireless pairing, TCP tunnel, developer information, signed IPA build and wireless installation succeeded on the real iPhone through the tool CLIs. The owner also confirmed the GUI workflow worked using an iPhone hotspot.</p><h3>Still requires hardware testing in XDev</h3><ul><li>New graphical wireless pairing, reconnect, deployment and failure recovery flow.</li><li>App launch, screen streaming and touch control.</li><li>Native clean-install and update path for this candidate.</li></ul><p className="page-note">These are local development preview notes, not a published release or a guarantee of installer availability.</p></div></>}
+          {page==='releases'&&<><div className="page-kicker"><ArrowDownToLine size={16}/> RELEASES</div><h1>What's new</h1><p className="page-intro">Local build notes for the XDev development preview.</p><div className="info-card release-card"><div className="release-heading"><div><span className="badge grey">Development preview</span><h2>v0.9.0</h2><p>Refined workspace, navigation and settings</p></div><div className="release-date">23 DEC 2026</div></div><h3>Included in this source build</h3><ul><li>Original graphite workspace, searchable settings, command center and dedicated local changes view.</li><li>On-demand wireless iPhone screenshot and terminal scrollback across workspace navigation.</li><li>Standalone signed IPA packaging, reconnect last verified iPhone, stage timers and safer cancellation.</li><li>File menu, recent projects, restore tabs and last file, optional startup reopening, unsaved close warning.</li><li>Verified xtool activation in WSL, official SDK download and signing prompts, and general source-folder editing.</li><li>Live wireless status across pages; Run waits for connection verification instead of repeatedly opening Settings.</li><li>User-operated PowerShell and WSL terminal sessions with a sidebar, while managed output remains protected.</li><li>Install buttons inspect compatible Open VSX snippet packages before confirmation.</li><li>Central device, workspace, profile, editor and integration settings.</li><li>Managed wireless pairing, discovery, tunnel connection and a Wi-Fi run path using a signed IPA.</li><li>Adjustable explorer, device and output panel sizes; persistent layout and connection selection.</li><li>Protected system output with build and deployment status.</li><li>USB ownership controls, local device checks, connection monitoring and redacted reports.</li><li>File explorer, Open VSX marketplace, MCP setup guide and earlier editor features.</li></ul><h3>Manually validated by the owner</h3><p>On December 22, wireless pairing, TCP tunnel, developer information, signed IPA build and wireless installation succeeded on the real iPhone through the tool CLIs. The owner also confirmed the GUI workflow worked using an iPhone hotspot, and verified wireless screen capture on December 23.</p><h3>Still requires hardware testing in XDev</h3><ul><li>New graphical wireless pairing, reconnect, deployment and failure recovery flow.</li><li>App launch, screen streaming and touch control.</li><li>Native clean-install and update path for this candidate.</li></ul><p className="page-note">These are local development preview notes, not a published release or a guarantee of installer availability.</p></div></>}
           {page==='progress'&&<><div className="page-kicker"><History size={16}/> DEVELOPMENT</div><h1>Build journal</h1><p className="page-intro">What is known, what has been built and what still needs the actual device.</p><div className="timeline"><div className="timeline-entry"><div className="timeline-dot verified"><Check size={14}/></div><div><span className="badge green">Owner-reported</span><h2>Phase 0 · Hello World</h2><p>The owner's Windows/WSL setup built, installed and launched a native Hello World app on the connected iPhone. The physical-device mirroring check is still open.</p></div></div><div className="timeline-entry"><div className="timeline-dot active"><Code2 size={15}/></div><div><span className="badge grey">Prototype</span><h2>Desktop workspace</h2><p>Open and edit a local xtool project, run a native command, view status and inspect setup. The owner still needs to test the installed desktop build.</p></div></div><div className="timeline-entry"><div className="timeline-dot"><Smartphone size={15}/></div><div><span className="badge amber">Pending hardware</span><h2>Live device preview</h2><p>Validate screen streaming and touch capability before adding a genuine interactive iPhone surface.</p></div></div><div className="timeline-entry"><div className="timeline-dot"><Wifi size={15}/></div><div><span className="badge green">Owner-reported CLI pass</span><h2>Wireless transport</h2><p>Wireless pairing, tunnel, developer services, signed IPA and installation passed manually. The new managed UI and app launch still require device verification.</p></div></div></div><button className="button ghost" onClick={()=>nav('setup')}>View setup and manual checks<ArrowRight size={16}/></button></>}
         </article></div>}
       </main>
     </div>
+    {localReview&&<LocalChangeReview path={localReview} original={localReview===current?saved:buffers.current.get(localReview)?.saved??''} modified={localReview===current?source:buffers.current.get(localReview)?.source??''} theme={preferences.theme} onClose={()=>setLocalReview('')} onOpen={()=>{setLocalReview('');void openFile(localReview);}}/>}
+    {commandOpen&&<CommandCenter items={commandItems} onClose={()=>setCommandOpen(false)}/>}
     {reviewPath&&diskChanges[reviewPath]&&<ExternalChanges change={diskChanges[reviewPath]} source={source} theme={preferences.theme} onClose={()=>setReviewPath('')} onResolve={applyDiskChoice}/>}
     {searchOpen&&<WorkspaceSearch onClose={()=>setSearchOpen(false)} onSearch={searchProject} onSelect={hit=>{setSearchOpen(false);void jumpTo(hit);}}/>}
     {createKind&&<CreateDialog kind={createKind} initialName={createKind==='project'?'MyApp':createKind==='scratch'?'Scratch.swift':(selectedFolder?selectedFolder+'/':'')+(createKind==='folder'?'NewFolder':'NewFile.swift')} busy={fileBusy} onClose={()=>setCreateKind(null)} onCreate={name=>void createWorkspace(name)}/>}

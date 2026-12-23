@@ -22,3 +22,5 @@ self.MonacoEnvironment = {
 loader.config({ monaco });
 
 createRoot(document.getElementById('root')!).render(<App />);
+
+import './RefinedWorkspace.css';

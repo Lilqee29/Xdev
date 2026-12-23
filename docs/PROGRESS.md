@@ -120,3 +120,6 @@ Owner proved the Windows classic wireless pairing/tunnel/installation after a na
 - 0.8.4 (ChatGPT): standalone signed IPA, last verified connection reconnect, native preflight reservation/cancellation, stage progress and timeout recovery. UI/UX handoff prepared; see docs/XDEV-084.md and docs/UI-UX-HANDOFF.md.
 - 0.8.5 (ChatGPT): bounded, approved wireless DVT screenshot in device panel; memory-only terminal continuity across application pages. 0.8.4 Windows CI passed. See docs/XDEV-085.md.
 - GitHub organization (ChatGPT): current README, six browser-demo screenshots, contribution/security guidelines, PR template and policy check, first preview release notes and guarded publication workflow.
+
+## 23 December 2026 — 0.9.0 interface redesign
+Author: ChatGPT. Owner verified 0.8.5 wireless screenshot capture. Applied the supplied PDF's general desktop split-view navigation and review principles; kept XDev's own visual identity and native backend. Added Home, command center, searchable settings, appearance options, local diff and improved snapshot controls. See [0.9.0 notes](XDEV-090.md). Windows/hardware regression remains a separate release gate.

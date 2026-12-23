@@ -100,3 +100,9 @@ Skip 0.7.0. Preserve 0.6.1's project/editor/MCP functionality. See [owner-confir
 - [x] On-demand wireless screenshot with explicit consent and bounded binary IPC.
 - [x] Keep terminal views and scrollback across page navigation, memory only.
 - [ ] Windows CI and owner hardware validation of screenshot and terminal continuity.
+
+## 0.9.0 — Original refined workspace (owner approved)
+- [x] Record owner-confirmed 0.8.5 wireless screenshot pass.
+- [x] Home, command center, Files/Changes local diff, searchable settings, appearance settings and explicit panel controls.
+- [x] Refine snapshot inspector while preserving consent, local clearing and managed deployment.
+- [ ] Windows installer and real-device regression; live screen streaming/control remain future work.
