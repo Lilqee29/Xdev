@@ -1,6 +1,14 @@
 # XDev release history
 
-## Current preview: 0.8.5
+## Release channels
+
+| Version | Status | Notes |
+| --- | --- | --- |
+| 0.9.0 | CI-verified testing candidate | [Candidate release notes](docs/RELEASE-0.9.0.md) · [Installer build](https://github.com/Lilqee29/Xdev/actions/runs/51372717730) |
+| 0.8.5 | Published pre-release | [Release](https://github.com/Lilqee29/Xdev/releases/tag/v0.8.5) |
+| 1.0 | Preparation | [Acceptance and publication checklist](docs/RELEASE-READINESS.md) |
+
+## Published preview: 0.8.5
 
 [GitHub Releases](https://github.com/Lilqee29/Xdev/releases) · [Release notes](docs/RELEASE-0.8.5.md) · [Verified installer build](https://github.com/Lilqee29/Xdev/actions/runs/51282761410) · [Screenshots](docs/SCREENSHOTS.md). Windows CI succeeded; physical-device regression is pending. The entries below are historical development notes, not current installer status.
 

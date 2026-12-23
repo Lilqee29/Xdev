@@ -10,3 +10,5 @@ Thank you for helping make native iOS development more approachable on Windows.
 6. Maintainers review; merge only after required checks pass and conversations are resolved. No test weakening to obtain a pass.
 
 Hardware tests are distinct from mocked UI tests. Never claim a device passed unless it was actually tested. See [pull request rules](docs/PULL-REQUEST-RULES.md).
+
+See the [documentation index](docs/README.md), [architecture](docs/ARCHITECTURE.md) and [release readiness](docs/RELEASE-READINESS.md). ChatGPT contributed to the project; AI-assisted changes still require maintainer review, test evidence and appropriate attribution. A project-wide license has not yet been selected; review [credits and upstream licensing](docs/CREDITS.md).

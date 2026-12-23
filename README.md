@@ -1,55 +1,99 @@
 <div align="center">
-  <img src="public/xdev-mark.png" width="88" alt="XDev logo">
-
-  # XDev
-
-  **Build native iPhone apps from Windows.**
-
-  A lightweight, Tauri-based development workspace powered by Swift, WSL and xtool.
-
-  [Download preview](https://github.com/Lilqee29/Xdev/releases) · [Windows build](https://github.com/Lilqee29/Xdev/actions/runs/51282761410) · [Setup guide](resources/windows-setup.md) · [Roadmap](docs/SPEC.md) · [Report an issue](https://github.com/Lilqee29/Xdev/issues/new)
-
-  **0.8.5 · Developer preview · Windows x64**
+  <img src="public/xdev-mark.png" width="82" alt="XDev mark">
+  <h1>XDev</h1>
+  <p><strong>Build native iPhone apps from Windows.</strong></p>
+  <p>A lightweight developer workspace for Swift, powered by Tauri, WSL and xtool.</p>
+  <p>
+    <a href="https://github.com/Lilqee29/Xdev/releases"><img alt="Public preview v0.8.5" src="https://img.shields.io/badge/public%20preview-v0.8.5-24292f?style=flat-square"></a>
+    <a href="https://github.com/Lilqee29/Xdev/actions/runs/51372717730"><img alt="0.9.0 candidate Windows build passed" src="https://img.shields.io/badge/0.9.0%20candidate-CI%20passed-2f855a?style=flat-square"></a>
+    <img alt="Windows x64" src="https://img.shields.io/badge/platform-Windows%20x64-3570bb?style=flat-square">
+    <img alt="Tauri and Rust" src="https://img.shields.io/badge/desktop-Tauri%20%2B%20Rust-24292f?style=flat-square">
+  </p>
+  <p><a href="https://github.com/Lilqee29/Xdev/releases">Download</a> · <a href="#quickstart">Quickstart</a> · <a href="docs/README.md">Documentation</a> · <a href="docs/RELEASE-READINESS.md">Road to 1.0</a></p>
 </div>
 
-![XDev 0.8.5 editor with sample SwiftUI code and device panel](docs/screenshots/085-editor.jpg)
+![XDev 0.9.0 graphite editor, SwiftUI sample and optional device panel](docs/screenshots/090-quiet-editor.jpg)
 
-> XDev is an early development preview, not Apple Xcode or a production-ready IDE. You need a real iPhone for device deployment. The owner has successfully built and deployed native apps on Windows using the wireless pipeline, including over an iPhone hotspot. Some integrated features still require hardware testing.
+> **Developer preview.** The public release is v0.8.5; the 0.9.0 candidate has a successful Windows installer build and is undergoing acceptance testing. XDev is independent of Apple and Microsoft, requires a real iPhone for deployment, and is not a replacement for every Xcode feature.
 
-## What you can do
+## Download
 
-| Workspace | Device development |
+| Channel | Version | Get it |
+| --- | --- | --- |
+| Public preview | 0.8.5 | [GitHub release and checksum](https://github.com/Lilqee29/Xdev/releases/tag/v0.8.5) |
+| Testing candidate | 0.9.0 | [Verified Windows installer artifact](https://github.com/Lilqee29/Xdev/actions/runs/51372717730/artifacts/17679662439) (GitHub sign-in may be required; time-limited artifact) |
+| Source | Development | [Open pull request #7](https://github.com/Lilqee29/Xdev/pull/7) |
+
+Preview installers are unsigned; verify their source. The 0.9.0 candidate bundle is approximately 6.3 MB as an Actions ZIP, excluding your existing WSL, Swift and SDK toolchains.
+
+## A complete edit–build–deploy workflow
+
+| Write | Build & deploy |
 | --- | --- |
-| Monaco code editor, Swift intelligence, formatting and diagnostics | USB device checks and ownership management |
-| Create projects, nested files, scratch scripts and recent workspaces | Pair and reconnect to an iPhone over Wi-Fi |
-| Search files and review external changes before saving | Build, sign, package IPA and install with xtool |
-| PowerShell / WSL terminal sessions and resizable panels | On-demand screenshot capture (hardware validation pending) |
-| Import supported VS Code settings and reviewed snippet packages | Protected build progress, elapsed-stage timers and cancellation |
+| Monaco editor, Swift syntax checks and opt-in SourceKit-LSP | Build only, sign/package IPA, or deploy to a real iPhone |
+| SwiftUI starter, project trees, scratch scripts and recent projects | Managed USB and Wi-Fi setup, verified tunnel and reconnect |
+| Search, format, multi-file tabs, diff and external-change review | Separate registration, signing and installation diagnostics |
+| Resizable panels, interactive terminals, shortcuts and themes | On-demand single-frame device screenshots |
 
-**AI integration:** A separate MCP server lets compatible clients work with approved project files and development tools. See [MCP setup](mcp/README.md).
+Also included: local team organization and scoped Git actions, compatible static snippet imports, selected VS Code settings, and a separate [MCP server](mcp/README.md) for approved agent operations. Full executable VS Code extension compatibility, shared team accounts and live iPhone control are not included.
 
-## Screenshots
-
-Actual captures of the 0.8.5 production frontend in browser-demo mode. No phone was connected for these captures, and native commands were disabled.
+## Inside XDev
 
 | | |
 | --- | --- |
-| ![Welcome and recent workspace entry](docs/screenshots/085-welcome.jpg) **Workspace** | ![Settings and deployment options](docs/screenshots/085-settings.jpg) **Settings** |
-| ![Environment detection onboarding](docs/screenshots/085-setup.jpg) **Setup** | ![Extension marketplace and snippet manager](docs/screenshots/085-extensions.jpg) **Extensions** |
-| ![MCP configuration screen](docs/screenshots/085-mcp.jpg) **MCP** | [View the full screenshot gallery](docs/SCREENSHOTS.md) |
+| ![Home and recent projects](docs/screenshots/090-quiet-home.jpg) **Home** | ![Settings and keyboard shortcuts](docs/screenshots/090-quiet-settings.jpg) **Settings** |
+| ![Developer-team registration check](docs/screenshots/090-reliability-registration.jpg) **Device diagnostics** | ![Searchable support FAQ](docs/screenshots/090-reliability-faq.jpg) **Help & FAQ** |
+| ![Local teams](docs/screenshots/090-teams.jpg) **Teams** | ![Source control](docs/screenshots/090-git.jpg) **Git** |
 
-## Install
+[Explore the screenshot gallery →](docs/SCREENSHOTS.md)
 
-1. Download the Windows x64 preview from [GitHub Releases](https://github.com/Lilqee29/Xdev/releases), or use the verified [0.8.5 Actions artifact](https://github.com/Lilqee29/Xdev/actions/runs/51282761410/artifacts/17642530595) while it remains available.
-2. Run the setup EXE after verifying its origin. Preview installers are unsigned; Windows may display a publisher warning. Never bypass security checks for an unknown download.
-3. Open XDev and use **Setup** to detect existing tools. Keep working installations; follow the missing-tool guidance.
-4. Open an existing xtool project or create a SwiftUI starter, connect your iPhone in **Settings → Devices & deployment**, then select **Run**, **Build** or **IPA**.
+Screenshots are real browser-rendered UI captures with sample projects or mocked native responses. They are not evidence of physical device operation.
 
-Requirements: Windows 10/11 x64, WebView2, WSL Linux distribution, Swift and compatible iOS SDK configured with xtool, valid Apple developer signing configuration and a real iPhone. The native Windows pymobiledevice3 CLI is required for wireless operations. XDev does not bundle these large development tools or collect Apple credentials. See [Windows setup](resources/windows-setup.md) and [wireless workflow](docs/WIRELESS-BASELINE.md).
+## Quickstart
+
+**Required:** Windows 10/11 x64, WebView2, WSL Linux distribution, compatible Swift/iOS SDK and xtool, Apple developer signing configuration, and a real iPhone. Wireless operations additionally use native Windows pymobiledevice3. These tools are not bundled in the small installer.
+
+1. Download the installer from a verified XDev release or CI artifact above.
+2. Open XDev → **Setup**. Detect existing tools and follow the guidance for missing prerequisites. Keep working installations.
+3. Create a SwiftUI starter or open a trusted xtool project.
+4. Open **Settings → Devices & deployment**. Select USB or Wi-Fi and verify the connection. For Wi-Fi, pair once and reconnect on a trusted network.
+5. Press **Build** to compile, **IPA** to package, or **Run** to deploy. Confirm the application opens on the actual device.
+
+[Windows setup](resources/windows-setup.md) · [Wireless workflow](docs/WIRELESS-BASELINE.md) · [Troubleshooting](docs/DEPLOYMENT-FAQ.md)
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["React + Monaco + xterm"] --> IPC["Tauri / Rust"]
+    IPC --> WSL["WSL: Swift + xtool"]
+    WSL --> IPA["Signed IPA"]
+    IPC --> PMD["Windows: pymobiledevice3"]
+    IPA --> PMD
+    PMD -->|Wi-Fi tunnel| PHONE["Real iPhone"]
+    WSL -->|USB passthrough| PHONE
+    IPC --> FS["Local workspace + Git"]
+    MCP["Separate MCP server"] -->|Approved workspace access| FS
+```
+
+[Architecture and trust boundaries](docs/ARCHITECTURE.md)
+
+## Verification and roadmap
+
+| Area | Evidence |
+| --- | --- |
+| Windows installer | 0.9.0 candidate CI passed, artifact verified present |
+| Wi-Fi, hotspot, app installation | Owner-confirmed on physical iPhone; latest candidate regression pending |
+| Wireless screenshot | Owner-confirmed on earlier preview |
+| USB | WSL pairing and registration recovery verified; USB install reliability remains open |
+| Clean setup, SourceKit and Git publish | Implemented; additional real-machine acceptance pending |
+| WidgetKit, live stream, touch control | Future validation / development |
+
+[Release history](RELEASES.md) · [1.0 acceptance checklist](docs/RELEASE-READINESS.md) · [Technical test log](docs/TEST.md)
 
 ## Build from source
 
-Install Node.js 24, Rust stable and the [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/) (including Visual Studio C++ Build Tools).
+Install Node.js 24, Rust stable and the [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/). To run the development workspace:
 
 ```powershell
 git clone https://github.com/Lilqee29/Xdev.git
@@ -60,36 +104,12 @@ npm test
 npm run start
 ```
 
-For the browser demo, use `npm run dev`. To package a Windows NSIS installer, run `npm run dist:win`; output is under `src-tauri/target/release/bundle/nsis/`.
+Use `npm run dev` for the browser demo or `npm run dist:win` for an NSIS installer. The packaged installer is output under `src-tauri/target/release/bundle/nsis/`. The default branch may lag the testing candidate; see the download table.
 
-## Roadmap and validation
+## Contribute
 
-| Milestone | Status |
-| --- | --- |
-| Windows desktop build and editor | Windows CI passed |
-| USB and wireless signed app workflows | Owner-confirmed baseline; broader hardware regression pending |
-| Setup and prerequisite discovery | Implemented; clean Windows account validation pending |
-| Single-frame iPhone screenshot | Implemented; real-device validation pending |
-| Live streaming and touch control | Planned |
-| Full executable VS Code extension compatibility | Not supported |
-| 0.9 | UI and UX redesign |
-| 1.0 | Stable public release after acceptance testing |
+Read [contribution guidelines](CONTRIBUTING.md), [PR policy](docs/PULL-REQUEST-RULES.md) and [security guidance](SECURITY.md). Report bugs with safe diagnostics, never credentials, device IDs or pairing records.
 
-## Repository guide
+**Created and maintained by Qoyum. ChatGPT contributed to development, research, tests and documentation.** See [contributor credits](docs/CREDITS.md) and [third-party notices](resources/third-party.md).
 
-| Path | Purpose |
-| --- | --- |
-| `src/` | React, TypeScript, Monaco, xterm |
-| `src-tauri/` | Rust desktop commands and packaging |
-| `extension/` | Separate VS Code integration |
-| `mcp/` | Standalone MCP server |
-| `docs/` | Product scope, hardware checks, design and development notes |
-| `resources/` | Upstream references, third-party notices and setup guidance |
-
-[Release history](RELEASES.md) · [Development journal](docs/PROGRESS.md) · [0.8.5 notes](docs/XDEV-085.md) · [Hardware checklist](docs/TEST.md) · [0.9 design handoff](docs/UI-UX-HANDOFF.md)
-
-## Contributing
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md), [pull request rules](docs/PULL-REQUEST-RULES.md) and [security guidance](SECURITY.md). Do not publish device identifiers, screenshots containing private information, credentials, signing files or pairing records. Use a focused branch, tests and a clear PR.
-
-Created by **Qoyum** with development assistance from ChatGPT and collaborators. XDev depends on separate upstream tools; third-party licenses and notices are documented in [resources/third-party.md](resources/third-party.md). This project is independent of Apple and Microsoft.
+XDev's repository does not yet have an explicit project-wide license; upstream components retain their own licenses. Do not infer a reuse license from repository visibility.

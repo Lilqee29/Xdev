@@ -1,6 +1,6 @@
 # XDev — agent entry point
 
-XDev is an iPhone app builder for Windows (WSL), built on xtool as a VS Code extension.
+XDev is a Tauri/Rust desktop workspace for building and deploying native iPhone apps from Windows using WSL and xtool, with separate VS Code and MCP integrations.
 
 Before working, read:
 1. `docs/goal.md` — where this is going
