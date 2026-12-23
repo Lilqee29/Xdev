@@ -80,3 +80,5 @@ Settings now cover General/startup, Appearance/visibility, Editor (font, line he
 | ![Appearance and controls](screenshots/090-quiet-appearance.jpg) | ![Advanced actions](screenshots/090-quiet-menu.jpg) |
 
 Tests: 43 unit tests, compile, production build, quiet workspace/shortcut persistence browser smoke, refined workspace, mocked device capture and terminal. Windows packaging and physical device validation remain separate. Existing editor bundle size warning persists. No dependencies added.
+
+Regression note: mocked signed IPA/reconnect/cancel, file creation and diagnostics, and SourceKit workflow also passed. The older Swift test needed a close_project mock for the existing scratch-workspace transition, and now asserts history preservation. Native Windows and real iPhone are still untested in this version.

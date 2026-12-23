@@ -37,6 +37,7 @@ try{
     return;
    }
    if(cmd==='search_project')return {hits:[{path:'Sources/MyApp/Other.swift',line:1,column:5}],limited:false};
+   if(cmd==='close_project'){if(args?.forgetLast!==false)throw Error('Expected to preserve project history');return;}
    if(cmd==='run_swift_scratch')return {ok:true,output:'Hello, XDev!',message:'Script completed.'};
    throw Error('Unexpected mocked command: '+cmd);
   }};
@@ -61,7 +62,7 @@ try{
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Run script',exact:true}).click();await page.locator('[aria-label="Scratch console"]').getByText('Hello, XDev!',{exact:true}).waitFor();
  const calls=await page.evaluate(()=>window.__testCalls);
  assert.ok(calls.some(x=>x.cmd==='lsp_send'&&x.args.message.method==='textDocument/didChange'));
- assert.ok(calls.some(x=>x.cmd==='lsp_stop'));assert.ok(calls.some(x=>x.cmd==='run_swift_scratch'));
+ assert.ok(calls.some(x=>x.cmd==='close_project'&&x.args.forgetLast===false));assert.ok(calls.some(x=>x.cmd==='lsp_stop'));assert.ok(calls.some(x=>x.cmd==='run_swift_scratch'));
  assert.deepEqual(errors,[]);
  console.log('PASS: mocked SourceKit handshake, diagnostic, completion, definition, references, dirty tab retention, reference split, project search, scratch output and disconnect');
 }finally{await browser.close();}
