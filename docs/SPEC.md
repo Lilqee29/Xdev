@@ -112,3 +112,11 @@ Skip 0.7.0. Preserve 0.6.1's project/editor/MCP functionality. See [owner-confir
 - [x] Root-scoped Git status, diff, per-file staging, commit, origin and explicit non-force branch publish in source; mocked renderer workflow.
 - [ ] Windows native compilation, Git credential helper and disposable GitHub repository acceptance (no actual remote publish in this development environment).
 - [ ] Real shared teams, invitations/permissions, branch/PR workflow and sync.
+
+## Next reliability milestone — documented, not approved for implementation
+- [x] Record owner-confirmed HTTP 409 registration recovery and successful wireless installation/launch after USB registration; original reason the list became empty remains unknown.
+- [x] Record owner-confirmed Wayfarer multi-screen SwiftUI app deployment and launch; individual QA cases still pending.
+- [ ] Settings → Help & FAQ, searchable symptom/recovery guidance and links to documentation.
+- [ ] Design and validate privacy-preserving, user-triggered developer-team registration preflight; no automatic registration, pairing reset, certificate/profile deletion, or unapproved account changes.
+- [ ] Validate an actual WidgetKit extension and Home Screen gallery visibility on hardware (Wayfarer has in-app cards only).
+- [ ] Obtain explicit owner go-ahead before any implementation/build. See [deployment FAQ and incident](DEPLOYMENT-FAQ.md).
