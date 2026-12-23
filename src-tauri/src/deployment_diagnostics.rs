@@ -38,7 +38,7 @@ fn percent(line: &str, phase: &str) -> Option<u8> {
     line.strip_prefix(&prefix)?.trim().strip_suffix('%')?.parse::<u8>().ok().filter(|v| *v <= 100)
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Failure { ServiceUnavailable, Timeout, MissingHeaders, AuthRejected, Signing, Provisioning, Network, Permission, Other }
+pub(crate) enum Failure { ServiceUnavailable, Timeout, MissingHeaders, AuthRejected, Signing, Provisioning, NoEligibleDevices, Network, Permission, Other }
 impl Failure {
     pub(crate) fn message(self) -> &'static str { match self {
         Self::ServiceUnavailable => "Signing or development service reported an HTTP gateway/service error (502/503/504). Retry later on a working internet connection; do not reset pairing or credentials.",
@@ -46,6 +46,7 @@ impl Failure {
         Self::MissingHeaders => "xtool reported missing Anisette authentication headers. This may indicate an upstream service failure; check xtool's status/issues before changing sign-in.",
         Self::AuthRejected => "An authentication or session error was reported by the development service. Check the existing xtool setup locally; never share credentials.",
         Self::Signing => "A certificate or code-signing error was reported. Check the existing signing setup in xtool.",
+        Self::NoEligibleDevices => "Provisioning rejected (HTTP 409): Apple reports no eligible iOS devices matching the signing team. Check registered devices locally with xtool ds devices. A verified wireless tunnel is not developer-team registration. Do not reset pairing or revoke certificates.",
         Self::Provisioning => "A provisioning-profile error was reported. Check the existing team and signing setup in xtool.",
         Self::Network => "A DNS, TLS or network connection error was reported. Check internet access in WSL; the phone tunnel alone is not sufficient.",
         Self::Permission => "A filesystem permission or disk-space error was reported. Check the project and WSL storage.",
@@ -59,7 +60,8 @@ pub(crate) fn classify(line: &str) -> Option<Failure> {
     let error = text.starts_with("error:") || text.contains(": error:") || text.contains("fatal error:")
         || text.contains("httpclienterror.") || text.contains("decodingerror.");
     if !error { return None; }
-    let known = if text.contains("bad gateway") || text.contains("service unavailable") || text.contains("gateway timeout")
+    let known = if text.contains("there are no current ios devices on this team matching the provided device ids") { Failure::NoEligibleDevices }
+    else if text.contains("bad gateway") || text.contains("service unavailable") || text.contains("gateway timeout")
         || ["http 502", "http 503", "http 504", "status code 502", "status code 503", "status code 504", "status code: 502", "status code: 503", "status code: 504"].iter().any(|p| text.contains(*p)) { Failure::ServiceUnavailable }
     else if text.contains("keynotfound") && (text.contains("x-apple-i-md") || text.contains("anisette")) { Failure::MissingHeaders }
     else if text.contains("deadlineexceeded") || text.contains("timed out") || text.contains("timeout") { Failure::Timeout }
@@ -90,7 +92,7 @@ mod tests {
         p.observe("[Provisioning] 100%"); p.observe("[Signing]  0%"); p.observe("[Provisioning] 100%"); assert_eq!(p, Phase::Signing);
     }
     #[test] fn classifies_upstream_failures_and_never_echoes_private_content() {
-        for (line, expected) in [("Error: HTTP 502 Bad Gateway secret", Failure::ServiceUnavailable), ("Error: HTTPClientError.deadlineExceeded private", Failure::Timeout), ("Error: DecodingError.keyNotFound X-Apple-I-MD-M private", Failure::MissingHeaders), ("Error: This action cannot be completed (-80045) private", Failure::AuthRejected), ("Error: invalid code signing certificate private", Failure::Signing), ("Error: expired provisioning profile private", Failure::Provisioning), ("Error: something private", Failure::Other)] {
+        for (line, expected) in [("Error: conflict status 409 ENTITY_ERROR: There are no current IOS devices on this team matching the provided device IDs. secret", Failure::NoEligibleDevices), ("Error: HTTP 502 Bad Gateway secret", Failure::ServiceUnavailable), ("Error: HTTPClientError.deadlineExceeded private", Failure::Timeout), ("Error: DecodingError.keyNotFound X-Apple-I-MD-M private", Failure::MissingHeaders), ("Error: This action cannot be completed (-80045) private", Failure::AuthRejected), ("Error: invalid code signing certificate private", Failure::Signing), ("Error: expired provisioning profile private", Failure::Provisioning), ("Error: something private", Failure::Other)] {
             let found = classify(line).unwrap(); assert_eq!(found, expected); assert!(!found.message().contains("private") || found == Failure::Other); assert!(!found.message().contains("secret"));
         }
         assert_eq!(classify("[Signing] 100%"), None);

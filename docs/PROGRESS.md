@@ -131,3 +131,4 @@ Author: ChatGPT. Owner verified 0.8.5 wireless screenshot capture. Applied the s
 - 0.9.0 collaboration foundation (ChatGPT): local Teams & GitHub settings and root-scoped source control; 44 unit tests, browser mock and local CLI passed. Native Windows acceptance pending. See docs/XDEV-090.md.
 
 - 0.9.0 diagnostic patch (ChatGPT): owner-confirmed post-compilation Run failure even with verified Wi-Fi connection. Compared 0.8.5 and 0.9.0 signing/monitor code; identical before this patch. Added stage tracking, fixed uppercase `Error:` handling and classified known upstream errors without forwarding sensitive strings. Root cause and hardware recovery remain unverified; see TEST.md.
+- 0.9.0 follow-up (ChatGPT): owner reproduced Apple profile creation HTTP 409 at provisioning 66% directly through xtool. Added specific no-eligible-devices diagnostic and documented distinct developer-team registration vs wireless pairing; no signing recovery has been verified yet.
