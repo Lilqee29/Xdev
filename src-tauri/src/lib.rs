@@ -16,6 +16,7 @@ mod device_preview;
 mod windows_tools;
 mod user_terminal;
 mod recent_projects;
+mod source_control;
 
 use serde::Serialize;
 use std::{path::PathBuf, process::{Child, Command}, sync::{Arc, Mutex, mpsc}, thread, time::{Duration, Instant}};
@@ -31,11 +32,12 @@ struct Session {
     job: Option<Job>,
     preflight: Option<Preflight>,
     capturing: bool,
+    git_active: bool,
     dirty: bool,
     allow_exit: bool,
 }
 struct Preflight{started:Instant,cancelled:bool}
-impl Session{fn active(&self)->bool{self.job.is_some()||self.preflight.is_some()||self.capturing}}
+impl Session{fn active(&self)->bool{self.job.is_some()||self.preflight.is_some()||self.capturing||self.git_active}}
 enum JobStage {
     Build, Package, UsbRun,
     WifiBuild(wireless::Target),
@@ -569,7 +571,7 @@ pub fn start() {
                 .build()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![choose_project, create_project, open_recent, close_project, set_workspace_dirty, confirm_exit, recent_projects::recent_projects, recent_projects::forget_recent, recent_projects::clear_recents, create_file, create_folder, delete_file, refresh_folders, refresh_files, read_file, save_file, run, run_wireless, build_project, build_signed_ipa, deployment_progress, stop, setup_check, marketplace::marketplace_search, marketplace::marketplace_details, marketplace::marketplace_download, device_lab::device_report, device_lab::device_switch, device_lab::device_share, device_preview::capture_device_screen, wireless::wireless_status, wireless::wireless_discover, wireless::wireless_pair, wireless::wireless_connect, wireless::wireless_reconnect, wireless::wireless_disconnect, windows_tools::install_device_tools, windows_tools::device_tools_status, user_terminal::terminal_new, user_terminal::terminal_list, user_terminal::terminal_read, user_terminal::terminal_write, user_terminal::terminal_resize, user_terminal::terminal_close, syntax_check::check_swift, language_server::lsp_start, language_server::lsp_send, language_server::lsp_poll, language_server::lsp_stop, scratch_run::run_swift_scratch, project_search::search_project, upstream::check_xtool_updates, setup_download::stage_xtool, setup_download::activate_xtool, setup_download::open_setup_page, setup_download::choose_xcode_archive, setup_download::open_xtool_setup, formatter::format_swift])
+        .invoke_handler(tauri::generate_handler![source_control::git_status, source_control::git_action, source_control::git_diff, choose_project, create_project, open_recent, close_project, set_workspace_dirty, confirm_exit, recent_projects::recent_projects, recent_projects::forget_recent, recent_projects::clear_recents, create_file, create_folder, delete_file, refresh_folders, refresh_files, read_file, save_file, run, run_wireless, build_project, build_signed_ipa, deployment_progress, stop, setup_check, marketplace::marketplace_search, marketplace::marketplace_details, marketplace::marketplace_download, device_lab::device_report, device_lab::device_switch, device_lab::device_share, device_preview::capture_device_screen, wireless::wireless_status, wireless::wireless_discover, wireless::wireless_pair, wireless::wireless_connect, wireless::wireless_reconnect, wireless::wireless_disconnect, windows_tools::install_device_tools, windows_tools::device_tools_status, user_terminal::terminal_new, user_terminal::terminal_list, user_terminal::terminal_read, user_terminal::terminal_write, user_terminal::terminal_resize, user_terminal::terminal_close, syntax_check::check_swift, language_server::lsp_start, language_server::lsp_send, language_server::lsp_poll, language_server::lsp_stop, scratch_run::run_swift_scratch, project_search::search_project, upstream::check_xtool_updates, setup_download::stage_xtool, setup_download::activate_xtool, setup_download::open_setup_page, setup_download::choose_xcode_archive, setup_download::open_xtool_setup, formatter::format_swift])
         .on_window_event(|window, event| {
             if window.label()=="main" {
                 if let WindowEvent::CloseRequested{api,..}=event {

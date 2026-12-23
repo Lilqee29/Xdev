@@ -106,3 +106,9 @@ Skip 0.7.0. Preserve 0.6.1's project/editor/MCP functionality. See [owner-confir
 - [x] Home, command center, Files/Changes local diff, searchable settings, appearance settings and explicit panel controls.
 - [x] Refine snapshot inspector while preserving consent, local clearing and managed deployment.
 - [ ] Windows installer and real-device regression; live screen streaming/control remain future work.
+
+## 0.9.0 — Collaboration foundation (owner requested)
+- [x] Local team records, member role labels and GitHub repository associations.
+- [x] Root-scoped Git status, diff, per-file staging, commit, origin and explicit non-force branch publish in source; mocked renderer workflow.
+- [ ] Windows native compilation, Git credential helper and disposable GitHub repository acceptance (no actual remote publish in this development environment).
+- [ ] Real shared teams, invitations/permissions, branch/PR workflow and sync.

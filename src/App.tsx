@@ -35,6 +35,7 @@ import { Marketplace } from './Marketplace';
 import { UserTerminal } from './UserTerminal';
 import { DevicePreview } from './DevicePreview';
 import { SettingsPage } from './SettingsPage';
+import { SourceControl } from './SourceControl';
 import { ResizeHandle } from './ResizeHandle';
 import { loadWorkspaceLayout, saveWorkspaceLayout, type ConnectionMode } from './workspaceLayout';
 import { useWirelessStatus } from './WirelessConnection';
@@ -46,7 +47,7 @@ import {LocalChangeReview} from './LocalChangeReview';
 import {CommandCenter,type CommandItem} from './CommandCenter';
 import {loadStudio,saveStudio,shortcutForEvent,type StudioSettings} from './studioSettings';
 import {loadAppearance,saveAppearance,type Appearance} from './appearance';
-type Page = 'home' | 'settings' | 'mcp' | 'workspace' | 'setup' | 'releases' | 'progress' | 'extensions' | 'profile' | 'updates';
+type Page = 'git' | 'home' | 'settings' | 'mcp' | 'workspace' | 'setup' | 'releases' | 'progress' | 'extensions' | 'profile' | 'updates';
 type Project = { root: string; files: string[]; folders?: string[]; historyId?:string };
 type CheckResult = { name: string; ok: boolean; detail: string };
 type ActionResult = { ok: boolean; message: string };
@@ -59,7 +60,7 @@ const exampleFiles: Record<string,string> = {
   'xtool.yml': '# Example configuration — not a buildable project\n',
   'README.md': '# XDev editor demo\n\nOpen a local xtool project in the desktop app to build it.\n',
 };
-const labels: Record<Page, string> = { home:'Home', settings:'Settings', mcp:'MCP', workspace: 'Workspace', setup: 'Setup', releases: 'Releases', progress: 'Progress', extensions:'Extensions', profile:'Profile', updates:'Updates' };
+const labels: Record<Page, string> = { git:'Source control',home:'Home', settings:'Settings', mcp:'MCP', workspace: 'Workspace', setup: 'Setup', releases: 'Releases', progress: 'Progress', extensions:'Extensions', profile:'Profile', updates:'Updates' };
 const statusLabel = (status: string) => ({
   ready: 'Ready to build', running: 'Command running', completed: 'Command completed',
   failed: 'Command failed', cancelled: 'Command cancelled',
@@ -590,7 +591,7 @@ export default function App() {
     <div className="main-shell">
       <nav className="rail" aria-label="Main navigation">
         <div className="rail-group">
-          {([['home',House],['workspace',Layers3],['extensions',Puzzle],['settings',Settings2],['mcp',Code2],['profile',UserRound],['setup',CircleHelp],['updates',CloudDownload],['releases',ArrowDownToLine],['progress',History]] as const).filter(([name])=>studio.secondaryNav||moreNav||['home','workspace','extensions','settings'].includes(name)||page===name).map(([name,Icon])=>
+          {([['home',House],['workspace',Layers3],['extensions',Puzzle],['settings',Settings2],['git',GitBranch],['mcp',Code2],['profile',UserRound],['setup',CircleHelp],['updates',CloudDownload],['releases',ArrowDownToLine],['progress',History]] as const).filter(([name])=>studio.secondaryNav||moreNav||['home','workspace','extensions','settings'].includes(name)||page===name).map(([name,Icon])=>
             <button key={name} title={labels[name]} aria-label={labels[name]} aria-current={page===name?'page':undefined} className={'rail-button '+(page===name?'active':'')} onClick={()=>nav(name)}><Icon size={20} strokeWidth={1.7}/><span>{labels[name]}</span></button>)}
           {!studio.secondaryNav&&<button className="rail-button" aria-label="More navigation" title="More navigation" aria-expanded={moreNav} onClick={()=>setMoreNav(v=>!v)}><MoreHorizontal size={20}/><span>More</span></button>}
         </div>
@@ -663,7 +664,8 @@ export default function App() {
           </section>
         </div>{page!=='workspace'&&<div className="page-scroll" key={page}><article className={'info-page '+(page==='settings'?'settings-page-host':'')}>
           {page==='home'&&<HomePage demo={demo} projectName={project?basename(project.root):null} connection={layout.connection} wirelessReady={wireless.phase==='connected'} status={statusLabel(status)} logs={logs} recents={history.entries} busy={fileBusy||running||formatting} onChoose={()=>void chooseProject()} onNew={()=>setCreateKind('project')} onScratch={()=>setCreateKind('scratch')} onWorkspace={()=>nav('workspace')} onSettings={()=>nav('settings')} onSetup={()=>nav('setup')} onOutput={()=>{nav('workspace');setOutputTab('logs');setLogOpen(true);}} onRecent={id=>void openRecent(id)} onForget={id=>void forgetRecent(id)}/>}
-          {page==='settings'&&<SettingsPage demo={demo} running={running} layout={layout} onLayout={setLayout} layoutStorageError={layoutStorageError} wireless={wireless} onRefresh={refreshWireless} preferences={preferences} onPreferences={updatePreferences} storageError={storageError} onNavigate={nav} appearance={appearance} onAppearance={updateAppearance} studio={studio} onStudio={updateStudio} editorOptions={editorImport.options} onEditorOptions={options=>updateEditorImport({...editorImport,options})} reopen={reopen} onReopen={v=>{setReopen(v);if(!saveReopen(v))setNotice("Could not save startup preference.");}}/>}
+          {page==='settings'&&<SettingsPage demo={demo} running={running} layout={layout} onLayout={setLayout} layoutStorageError={layoutStorageError} wireless={wireless} onRefresh={refreshWireless} preferences={preferences} onPreferences={updatePreferences} storageError={storageError} onNavigate={nav} onTerminal={()=>{nav('workspace');setOutputTab('terminal');setLogOpen(true);}} appearance={appearance} onAppearance={updateAppearance} studio={studio} onStudio={updateStudio} editorOptions={editorImport.options} onEditorOptions={options=>updateEditorImport({...editorImport,options})} reopen={reopen} onReopen={v=>{setReopen(v);if(!saveReopen(v))setNotice("Could not save startup preference.");}}/>}
+          {page==='git'&&<SourceControl key={project?.root??'none'} project={project?.root??null} virtual={virtual} dirty={hasDirtyTabs} running={running} onTerminal={()=>{nav('workspace');setOutputTab('terminal');setLogOpen(true);}}/>}
           {page==='extensions'&&storageError&&<p role="alert" className="page-note">{storageError}</p>}
           {page==='mcp'&&<McpGuide/>}
           {page==='extensions'&&<><Marketplace demo={demo} state={editorImport} onChange={updateEditorImport}/><Extensions enabled={preferences.enabledExtensions} onChange={ids=>updatePreferences({...preferences,enabledExtensions:ids})}/><EditorMigration state={editorImport} preferences={preferences} onChange={updateEditorImport} onPreferences={updatePreferences}/></>}

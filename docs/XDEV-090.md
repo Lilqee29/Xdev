@@ -82,3 +82,23 @@ Settings now cover General/startup, Appearance/visibility, Editor (font, line he
 Tests: 43 unit tests, compile, production build, quiet workspace/shortcut persistence browser smoke, refined workspace, mocked device capture and terminal. Windows packaging and physical device validation remain separate. Existing editor bundle size warning persists. No dependencies added.
 
 Regression note: mocked signed IPA/reconnect/cancel, file creation and diagnostics, and SourceKit workflow also passed. The older Swift test needed a close_project mock for the existing scratch-workspace transition, and now asserts history preservation. Native Windows and real iPhone are still untested in this version.
+
+## Collaboration and source control
+Author: ChatGPT · 23 December 2026
+
+The owner requested teams, Git and GitHub integration. Settings now includes a local team manager (create/delete records, associate GitHub repositories, add/remove member handles and role labels). These are organizational metadata only, not a shared account, invitation or access-control system. No team data is sent to GitHub. Source Control is available from the settings link, More navigation and command center.
+
+The native Git panel uses the installed Git executable for a selected repository root on a Windows drive: explicit trust/inspection, initialization, bounded porcelain status, read-only tracked diffs, stage/unstage individual supported source files, local commit, add an HTTPS GitHub origin when absent, and explicit non-force publish of the current branch to the reviewed origin. No automatic push, fetch, pull, destructive reset or arbitrary shell commands. Existing Git credential helpers and identity/signing configuration are respected. Authenticate in the user's regular terminal (Git Credential Manager or GitHub CLI); XDev never stores or returns tokens. Unsupported or restricted staged files block commit; file paths are confined, and branch changes require a fresh inspection. This is not a secret scanner: users must inspect repository history and verify remote visibility before publishing. Repository hooks/filters may run, so only trust repositories you know. Linked worktrees and WSL-only paths use the terminal for now. GitHub organization membership, invitations, pull requests, clone, fetch/pull, branch management, merge conflicts and shared team synchronization are future milestones.
+
+- [GitHub credential guidance](https://docs.github.com/en/get-started/git-basics/caching-your-github-credentials-in-git?platform=windows)
+- [Git remote documentation](https://git-scm.com/docs/git-remote)
+
+### Verification
+- TypeScript, 44 unit tests and production build passed.
+- Browser mock test passed local team persistence and Git trust, diff, stage, commit, remote, declined/confirmed publication. Quiet workspace regression passed.
+- Real Git CLI verified local init, status, stage and commit in a disposable local repository. No network Git operation executed.
+- Native Rust source and tests added; this environment lacks Rust, so Windows CI compilation, real Git for Windows, credential helper and publishing acceptance remain pending. No new dependencies.
+
+| Teams settings (mock project) | Source control (mock project) |
+| --- | --- |
+| ![Teams settings](screenshots/090-teams.jpg) | ![Source control](screenshots/090-git.jpg) |

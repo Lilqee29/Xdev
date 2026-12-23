@@ -28,3 +28,5 @@ import './RefinedWorkspace.css';
 import "./StudioSurface.css";
 
 import "./QuietWorkspace.css";
+
+import "./Collaboration.css";
