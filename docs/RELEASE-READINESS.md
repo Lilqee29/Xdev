@@ -4,6 +4,10 @@
 
 The public release remains v0.8.5. The 0.9.0 candidate Windows CI passed on commit `74961d2b3cdad890253998b35a2dacd745079ac2`. Do not publish a stable v1.0 tag until a version-matched build and the acceptance gate below pass. Keep the existing public preview as a fallback.
 
+## Final candidate QA update
+
+The owner reports their tests were good. The 0.9.0 candidate at `9402affa7b560f97cb6cd17435f6fe7cb4e38be6` passed 117 automated tests (69 local, 48 native Windows), all 19 browser smoke suites, TypeScript/Vite, Windows installer packaging and PR policy. [QA report](RC1-QA.md) · [latest installer](https://github.com/Lilqee29/Xdev/actions/runs/51400146841/artifacts/17691962736). Exact physical case coverage remains unreported. This is not a version-matched RC1 or 1.0 installer.
+
 ## Manual acceptance
 
 Record Pass, Fail or Blocked with the exact installed version; never deliberately remove a working signing registration.
@@ -29,7 +33,9 @@ Record Pass, Fail or Blocked with the exact installed version; never deliberatel
 - [x] Existing preview published and checksum supplied.
 - [x] 0.9 candidate Windows CI succeeded, artifact present.
 - [x] README, architecture diagram, release copy, docs index and credits prepared.
-- [ ] Owner accepts candidate and any documented hardware limitations.
+- [x] Owner reports their test results were good.
+- [x] Full automated candidate QA: 117 tests and 19 browser suites passed.
+- [ ] Confirm precise physical hardware coverage and documented limitations before stable release.
 - [ ] Maintainer explicitly chooses project license (or retains current no-license status with clear notice).
 - [ ] Set final version across desktop and installer manifests; rebuild and test exact commit.
 - [ ] Approve and merge the candidate PR after required checks and conversation resolution.
